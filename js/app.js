@@ -24,7 +24,8 @@ const VALID={A:[20,5000,'La superficie deve stare tra 20 e 5000 m².'],piani:[1,
  tilt:[5,70,'L’inclinazione del tetto va da 5° a 70°.'],roofW:[2,60,'La larghezza della falda va da 2 a 60 m.'],roofL:[2,40,'La lunghezza della falda va da 2 a 40 m.'],
  Lone:[1,100,'La distanza va da 1 a 100 m (solo andata).'],Hsc:[0,5000,'La perdita dello scambiatore va da 0 a 5000 mm c.a.'],Hst:[1,40,'L’altezza va da 1 a 40 m.'],Vsc:[0,200,'I litri dello scambiatore vanno da 0 a 200.']};
 const VALID_CP={Ar:[0.5,5,'La superficie di un pannello sta tra 0,5 e 5 m².'],vol:[0.3,15,'Il liquido contenuto sta tra 0,3 e 15 litri.'],Gp:[10,600,'La portata di prova sta tra 10 e 600 l/h.'],Hp:[1,3000,'La perdita sta tra 1 e 3000 mm c.a.'],maxV:[1,20,'Da 1 a 20 pannelli in fila.',true],lung:[500,3500,'La lunghezza sta tra 500 e 3500 mm.'],larg:[400,3000,'La larghezza sta tra 400 e 3000 mm.']};
-function parseNum(v){if(v==null)return NaN;let t=String(v).trim().replace(/\s/g,'').replace(/[−–]/g,'-');if(!t)return NaN;
+function parseNum(v){if(v==null)return NaN;let t=String(v).trim().replace(/^=\s*/,'').replace(/[−–—]/g,'-');if(!t)return NaN;
+  t=t.replace(/\s*(m²|m2|m³|m3|mm\s*c\.?\s*a\.?|m\s*c\.?\s*a\.?|kcal\/h|l\/h|m³\/h|kw|bar|°c|°|%|litri|l|mm|m|pannelli|w\/mk)\.?$/i,'').replace(/\s/g,'');if(!t)return NaN;
   if(/^[-+]?\d{1,3}(\.\d{3})+(,\d+)?$/.test(t))t=t.replace(/\./g,'');
   if(!/^[-+]?(\d+([.,]\d*)?|[.,]\d+)$/.test(t))return NaN;return parseFloat(t.replace(',','.'))}
 function checkNum(rule,raw){if(String(raw).trim()==='')return {v:null,err:''};const v=parseNum(raw);if(isNaN(v))return {v:null,err:'Scrivi solo un numero, ad esempio 12 oppure 12,5.'};
@@ -68,6 +69,7 @@ function revalidate(){let n=0;for(const st of STEPS)for(const t of (st.tasks||[]
 const words=t=>String(t||'').trim().split(/\s+/).filter(w=>/[A-Za-zÀ-ÿ]{2,}/.test(w));
 function mineErr(st){if(!st.mine)return '';const t=String(S.mine[st.id]||'').trim(),w=words(t),u=new Set(w.map(x=>x.toLowerCase()));
   if(w.length<20)return `Scrivi almeno 20 parole (ora ${w.length}).`;if(u.size<12)return 'Usa parole diverse: spiega davvero cosa hai fatto.';
+  if(/_{3}/.test(t))return 'Completa tutti gli spazi ___ con i tuoi numeri e le tue parole.';
   if(!/\d/.test(t))return 'Metti almeno un numero del tuo progetto (un dato o un risultato).';
   const miss=(st.mine.ask||[]).filter(([q,f])=>!safe(()=>f(t,D),false));if(miss.length)return 'Nel testo manca la risposta a: '+miss[0][0];return ''}
 function ownMissing(st){return (st.need||[]).filter(k=>NEED_STEP[k]===st.id&&fieldBad(k)&&!(k==='tilt'&&S.roof==='piano'))}
@@ -145,6 +147,9 @@ function symHTML(t,mode){const sl=t.slots(D),s=S.tk[t.id]||{},sv=s.sv||{};
   return xesc(symOf(t)).replace(/\{(\w+)\}/g,(m,k)=>{const v=sl[k];if(mode==='sym')return `<i class="sv">${k}</i>`;
     if(mode==='val')return `<b class="vv">${fmt(v[0],v[1])}</b>`;
     const st=s.sok&&s.sok[k]!=null?(s.sok[k]?'ok':'err'):'';return `<input class="slot ${st}" data-slot="${t.id}:${k}" inputmode="decimal" autocomplete="off" maxlength="12" value="${xesc(sv[k]??'')}" placeholder="${k}" aria-label="${xesc(v[2])}" size="${Math.max(3,Math.min(8,String(fmt(v[0],v[1])).length+1))}">`})}
+function foundNums(){const cur=S.step,out=[];for(const [sid,tid,lab,f,dec,u] of NUMS){const si=STEPS.findIndex(s=>s.id===sid);if(si<0)continue;
+    const ok=si<cur?stepDone(STEPS[si]):si===cur&&(!tid||safe(()=>taskOk(findTask(tid)),false));if(!ok)continue;const v=safe(()=>f(D),null);if(v==null||isNaN(v))continue;out.push([lab,v,dec,u])}return out}
+function numsHTML(t){const L=foundNums();if(!L.length)return '';return `<div class="nums"><span>Numeri che hai già trovato (i più recenti per primi)</span>${L.reverse().map(([lab,v,dec,u])=>`<button class="numc" data-num="${String(fmt(v,dec))}" title="${xesc(lab)}"><small>${lab}</small><b>${fmt(v,dec)}</b> ${u}</button>`).join('')}</div>`}
 function legendHTML(t){const sl=t.slots(D);return `<div class="legend">${Object.keys(sl).map(k=>`<span><i class="sv">${k}</i> = ${sl[k][2]}</span>`).join('')}</div>`}
 function fOpts(t){const all=[[symOf(t),''],...altOf(t)],R=rngFrom(hashStr(seedStr()+'#f'+t.id)),idx=all.map((_,i)=>i);for(let i=idx.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[idx[i],idx[j]]=[idx[j],idx[i]]}return idx.map(i=>[i,all[i]])}
 function shuf(a,id){const R=rngFrom(hashStr(seedStr()+'#o'+id)),b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b}
@@ -154,10 +159,10 @@ function curTask(t,i,n){const s=tkS(t.id);let body='';const miss=s.miss||0;
   if(t.kind==='num'){const stg=s.stg||0;
     body+=`<div class="stages"><span class="${stg>0?'ok':'on'}">1 · Formula</span><span class="${stg>1?'ok':stg===1?'on':''}">2 · Dati</span><span class="${stg>2?'ok':stg===2?'on':''}">3 · Conto</span></div>`;
     if(stg===0){body+=`<p class="sq">Quale formula usi? Leggi cosa vuol dire ogni lettera.</p>${legendHTML(t)}<div class="fopts">${fOpts(t).map(([j,[f]])=>`<button class="fopt ${s.fw&&s.fw.includes(j)?'no':''}" data-fopt="${t.id}" data-j="${j}">${symPlain(f)}</button>`).join('')}</div>`;
-      if(s.fwhy)body+=`<div class="fb no">${s.fwhy}</div>`}
-    if(stg===1){body+=`<p class="sq">Metti i numeri al posto delle lettere. Sotto trovi dove prenderli.</p><div class="slotf">${symHTML(t,'in')}</div>
+      if(s.fwhy)body+=`<div class="fb no">${s.fwhy}</div>`;if(t.memo&&(s.fw||[]).length)body+=`<div class="fb help">${ic('bulb')} Per ricordarla: ${t.memo}</div>`}
+    if(stg===1){body+=`<p class="sq">Metti i numeri al posto delle lettere. Sotto trovi dove prenderli. Puoi anche toccare un numero già trovato: va nella casella selezionata.</p>${t.memo?`<div class="memo">${ic('bulb')} Per ricordare la formula: ${t.memo}</div>`:''}<div class="slotf">${symHTML(t,'in')}</div>
       <div class="srcs">${slotKeys(t).map(k=>{const v=t.slots(D)[k],ok=s.sok&&s.sok[k];return `<div class="src ${ok===true?'ok':ok===false?'err':''}"><i class="sv">${k}</i> ${v[2]}: <span>lo trovi in ${v[3]}</span>${ok===false&&(s.sm&&s.sm[k]||0)>=2?` <b class="reveal">→ è ${fmt(v[0],v[1])}</b>`:''}</div>`}).join('')}</div>
-      <div class="tact"><button class="btn" data-chkslots="${t.id}">Controlla i numeri</button></div>`;if(s.smsg)body+=`<div class="fb no">${s.smsg}</div>`}
+      ${numsHTML(t)}<div class="tact"><button class="btn" data-chkslots="${t.id}">Controlla i numeri</button></div>`;if(s.smsg)body+=`<div class="fb no">${s.smsg}</div>`}
     if(stg===2){body+=`<div class="board static"><div class="l1">${symHTML(t,'val')}</div></div><p class="sq">Ora fai il conto (anche con la calcolatrice) e scrivi il risultato.</p>
       <div class="resrow"><input class="resin ${s.rmsg?'err':''}" data-res="${t.id}" inputmode="decimal" autocomplete="off" maxlength="14" value="${xesc(s.rv||'')}" placeholder="risultato"><span class="u">${t.unit}</span><button class="btn" data-chkres="${t.id}">Controlla</button></div>
       ${s.rmsg?`<div class="fb no">${s.rmsg}</div>`:''}${(s.tries||0)>=3?`<div class="tact"><button class="btn sm ghost" data-showcalc="${t.id}">${ic('eye')} Mostrami il conto svolto</button></div>`:''}`}
@@ -180,7 +185,7 @@ function testaHTML(st){const c=st.scheda,open=S.testaOpen??true,pr=c.proc?safe((
   ${st.id==='copertina'?`<div><b>Metodo di lavoro, valido per ogni fase</b><ol>${METODO.map(x=>`<li>${x}</li>`).join('')}</ol></div>`:''}</div></details>`}
 function askList(st){const v=String(S.mine[st.id]||'');return (st.mine.ask||[]).map(([q,f])=>`<li class="${safe(()=>f(v,D),false)?'ok':''}">${ic('check')} ${q}</li>`).join('')}
 function mineHTML(st){const v=S.mine[st.id]||'',e=mineErr(st),w=words(v).length;
-  return `<div class="card mine ${e?'':'ok'}"><h4>Spiegazione personale</h4><p class="sq">${st.mine.q}</p>${st.mine.ask?`<p class="hint" style="margin:0 0 4px">Ragiona su queste domande e rispondi a tutte nel testo, con i numeri del tuo progetto. Ogni domanda diventa verde quando nel testo c’è la risposta.</p><ul class="ask" id="mask">${askList(st)}</ul>`:''}<textarea data-mine="${st.id}" rows="5" maxlength="1200" placeholder="${xesc(st.mine.start)}…">${xesc(v)}</textarea>
+  return `<div class="card mine ${e?'':'ok'}"><h4>Spiegazione personale</h4><p class="sq">${st.mine.q}</p>${st.mine.ask?`<p class="hint" style="margin:0 0 4px">Ragiona su queste domande e rispondi a tutte nel testo, con i numeri del tuo progetto. Ogni domanda diventa verde quando nel testo c’è la risposta.</p><ul class="ask" id="mask">${askList(st)}</ul>`:''}${st.mine.avvio?`<details class="avvio"><summary>${ic('pencil')} Aiutami a scrivere</summary><p class="hint" style="margin:6px 0">Un buon commento dice tre cose: <b>cosa hai fatto</b>, <b>con quali dati e da dove li hai presi</b>, <b>cosa hai ottenuto e perché</b>. Puoi partire da queste frasi: inseriscile e sostituisci ogni ___ con i tuoi numeri e le tue parole.</p><ol>${st.mine.avvio.map(x=>`<li>${xesc(x)}</li>`).join('')}</ol><button class="btn sm" data-avvio="${st.id}">Inserisci le frasi da completare</button></details>`:''}<textarea data-mine="${st.id}" rows="5" maxlength="1200" placeholder="${xesc(st.mine.start)}…">${xesc(v)}</textarea>
    <div class="wc"><span id="mwc">${w} parole</span><span id="merr">${e?'⚠ '+e:'✔ Va bene: questo testo andrà nella tua relazione.'}</span></div></div>`}
 function figPanel(st){const vs=st.figs,i=clamp(S.vw[st.id]||0,0,vs.length-1),v=vs[i];
   const tabs=vs.length>1?`<div class="vtabs">${vs.map((x,j)=>`<button class="${j===i?'on':''}" data-view="${j}">${x.n}</button>`).join('')}</div>`:'';
@@ -325,7 +330,8 @@ async function exportTrain(){if(!readyForFiles(false))return;S.train=(S.train||0
 function setNum(k,t){const r=VALID[k]?checkNum(VALID[k],t.value):{v:parseNum(t.value),err:''};
   if(r.err){S.bad[k]={raw:t.value,err:r.err};S[k]=null}else{delete S.bad[k];S[k]=r.v}
   t.classList.toggle('err',!!r.err);const ed=$('#e_'+k);if(ed)ed.textContent=r.err?'⚠ '+r.err:''}
-let _inT=0;
+let _inT=0,_lastSlot=null;
+document.addEventListener('focusin',e=>{if(e.target.classList&&e.target.classList.contains('slot'))_lastSlot=e.target});
 document.addEventListener('input',e=>{const t=e.target;
   if(t.id==='fastChk'){S.fast=t.checked;save();return}
   if(t.dataset.slot){const [id,k]=t.dataset.slot.split(':'),s=tkS(id);s.sv=s.sv||{};s.sv[k]=t.value;document.querySelectorAll(`[data-slot="${t.dataset.slot}"]`).forEach(x=>{if(x!==t)x.value=t.value});t.classList.remove('ok','err');save();return}
@@ -378,6 +384,8 @@ document.addEventListener('click',e=>{
   if(b.dataset.dstep){const nm=b.dataset.dstep,G=DRAW[nm];S.dstep[nm]=clamp((S.dstep[nm]||0)+(+b.dataset.d),0,G.steps.length-1);const f=$('#figc');if(f)f.innerHTML=figPanel(STEPS[S.step]);save();return}
   if(b.dataset.fopt){const id=b.dataset.fopt,t=findTask(id),s=tkS(id),j=+b.dataset.j;if(!t)return;
     if(j===0){s.stg=1;delete s.fwhy;refreshDyn();const f=document.querySelector('input.slot');if(f){f.focus();burst(f,10)}}else{s.fw=[...new Set([...(s.fw||[]),j])];s.fwhy='✘ '+(altOf(t)[j-1]||['',''])[1];refreshDyn();shake($('#cur-'+id))}return}
+  if(b.dataset.num!=null){const ins=[...document.querySelectorAll('input.slot')];let tg=ins.find(x=>x===_lastSlot)||ins.find(x=>!x.value.trim())||ins[0];if(tg){tg.value=b.dataset.num;tg.dispatchEvent(new Event('input',{bubbles:true}));tg.classList.add('filled');setTimeout(()=>tg.classList.remove('filled'),500);const nx=ins[ins.indexOf(tg)+1];if(nx&&!nx.value.trim()){nx.focus();_lastSlot=nx}else{tg.focus();_lastSlot=tg}}return}
+  if(b.dataset.avvio){const st=STEPS.find(x=>x.id===b.dataset.avvio),ta=document.querySelector('[data-mine]');if(st&&ta){const add=st.mine.avvio.join(' ');ta.value=(ta.value.trim()?ta.value.trim()+' ':'')+add;ta.dispatchEvent(new Event('input',{bubbles:true}));ta.focus();const i=ta.value.indexOf('___');if(i>=0)ta.setSelectionRange(i,i+3)}return}
   if(b.dataset.chkslots)return checkSlots(b.dataset.chkslots);
   if(b.dataset.chkres)return checkRes(b.dataset.chkres);
   if(b.dataset.chkprova)return checkProva(b.dataset.chkprova);
