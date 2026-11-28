@@ -1,5 +1,5 @@
 // ===================== APP: STATO, CONTROLLI, PERCORSO RAGIONATO, EVENTI =====================
-const DEF={nome:'',cognome:'',classe:'V MAT 2026/2027',docente:'LILLO TIROLO',variant:0,step:0,vw:{},tk:{},bad:{},seen:{},fast:false,mine:{},dstep:{},
+const DEF={consMode:null,consegna:'',nome:'',cognome:'',classe:'V MAT 2026/2027',docente:'LILLO TIROLO',variant:0,step:0,vw:{},tk:{},bad:{},seen:{},fast:false,mine:{},dstep:{},
  edificio:'villetta',A:null,piani:2,prov:null,Tp:null,roof:'falda',dir:'Sud',tilt:null,flatTilt:40,camino:false,
  pan:'rps254',cp:{...PANNELLI.custom},coef:null,orient:'V',rows:1,margin:0.5,Lone:null,pipeMat:null,insMat:'nbr',
  gtype:'etilico',Hsc:null,Vsc:null,Hst:null,Pvs:5,kV:55,tank:'ss',dton:6,tmax:85};
@@ -31,7 +31,7 @@ function parseNum(v){if(v==null)return NaN;let t=String(v).trim().replace(/^=\s*
 function checkNum(rule,raw){if(String(raw).trim()==='')return {v:null,err:''};const v=parseNum(raw);if(isNaN(v))return {v:null,err:'Scrivi solo un numero, ad esempio 12 oppure 12,5.'};
   if(rule[3]&&!Number.isInteger(v))return {v:null,err:'Qui serve un numero intero.'};if(v<rule[0]||v>rule[1])return {v:null,err:rule[2]};return {v,err:''}}
 function nameErr(t){t=String(t||'').trim();if(!t)return '';if(t.length<2)return 'Scrivi il nome completo.';if(/\d/.test(t))return 'Il nome non può contenere numeri.';if(!/^[A-Za-zÀ-ÿ' .-]+$/.test(t))return 'Usa solo lettere, spazi e apostrofi.';return ''}
-function fieldBad(k){if(k==='nome'||k==='cognome')return isNull(String(S[k]||'').trim())||!!nameErr(S[k]);return isNull(S[k])||!!S.bad[k]}
+function fieldBad(k){if(k==='consegna')return !!consErr();if(k==='nome'||k==='cognome')return isNull(String(S[k]||'').trim())||!!nameErr(S[k]);return isNull(S[k])||!!S.bad[k]}
 
 // ---------- moduli ----------
 function errDiv(k,msg){return `<div class="ferr" id="e_${k}">${msg?'⚠ '+msg:''}</div>`}
@@ -62,14 +62,14 @@ function taskOk(t){const s=S.tk[t.id]||{};
   if(t.kind==='pick'){if(s.v==null)return false;const ops=safe(()=>t.opts(D).map(o=>String(o[0])),[]);if(!ops.includes(String(s.v)))return false;
     if(t.correct&&String(s.v)!==String(t.correct(D)))return false;if(t.check&&!safe(()=>t.check(D),false))return false;return true}
   return true}
-function revalidate(){let n=0;for(const st of STEPS)for(const t of (st.tasks||[])){const s=S.tk[t.id];if(!s)continue;
+function revalidate(){let n=0;for(const st of STEPS){const x=st.extra,sx=x&&S.tk[x.id];if(sx&&sx.done&&sx.sig!==sigOf(x))S.tk[x.id]={}}for(const st of STEPS)for(const t of (st.tasks||[])){const s=S.tk[t.id];if(!s)continue;
   if(AUTO.includes(t.kind)&&s.done&&s.sig!==sigOf(t)){S.tk[t.id]={};n++}
   else if(t.kind==='pick'&&s.v!=null&&!safe(()=>t.opts(D).some(o=>String(o[0])===String(s.v)),true)){S.tk[t.id]={};if(!t.key.startsWith('_'))S[t.key]=null;n++}}
   if(n&&D)toast(`Hai cambiato un dato: ${n} ${n>1?'passi vanno rifatti':'passo va rifatto'} con i numeri nuovi.`);return n}
 const words=t=>String(t||'').trim().split(/\s+/).filter(w=>/[A-Za-zÀ-ÿ]{2,}/.test(w));
 function mineErr(st){if(!st.mine)return '';const t=String(S.mine[st.id]||'').trim(),w=words(t),u=new Set(w.map(x=>x.toLowerCase()));
-  if(w.length<20)return `Scrivi almeno 20 parole (ora ${w.length}).`;if(u.size<12)return 'Usa parole diverse: spiega davvero cosa hai fatto.';
-  if(/_{3}/.test(t))return 'Completa tutti gli spazi ___ con i tuoi numeri e le tue parole.';
+  if(!w.length)return 'Puoi andare avanti anche subito, ma ti consiglio di scrivere il commento: andrà nella relazione.';if(w.length<20)return `Prova ad arrivare almeno a 20 parole (ora ${w.length}).`;if(u.size<12)return 'Prova a spiegare con parole tue cosa hai fatto.';
+  if(/_{3}/.test(t))return 'Ci sono ancora spazi ___ da completare: nella relazione verrebbero tolti.';
   if(!/\d/.test(t))return 'Metti almeno un numero del tuo progetto (un dato o un risultato).';
   const miss=(st.mine.ask||[]).filter(([q,f])=>!safe(()=>f(t,D),false));if(miss.length)return 'Nel testo manca la risposta a: '+miss[0][0];return ''}
 function ownMissing(st){return (st.need||[]).filter(k=>NEED_STEP[k]===st.id&&fieldBad(k)&&!(k==='tilt'&&S.roof==='piano'))}
@@ -80,12 +80,12 @@ function stepBad(st){return Object.keys(S.bad).filter(k=>BADSTEP[k]===st.id)}
 function cpBad(){return S.pan==='custom'&&Object.keys(VALID_CP).some(k=>S.bad['cp_'+k])}
 function tasksDone(st){return !st.tasks||st.tasks.every(taskOk)}
 function stepDone(st){if(st.report)return false;if(otherMissing(st).length||ownMissing(st).length||stepBlock(st))return false;if(st.id==='pannello'&&cpBad())return false;if(stepBad(st).length)return false;
-  if(st.tasks)return tasksDone(st)&&!mineErr(st);return !!S.seen[st.id]}
+  if(st.tasks)return tasksDone(st);return !!S.seen[st.id]}
 function firstOpen(){const i=STEPS.findIndex(s=>!s.report&&!stepDone(s));return i<0?STEPS.length-1:i}
 function whyNotDone(st){const om=ownMissing(st);if(om.length){const wr=om.filter(k=>!isNull(S[k])||S.bad[k]);return wr.length?'Correggi '+wr.map(k=>NEED_NAMES[k]).join(', ')+': c’è un errore segnato in rosso.':'Prima inserisci '+om.map(k=>NEED_NAMES[k]).join(', ')+'.'}
   const b=stepBlock(st);if(b)return strip(b.replace(/<div[\s\S]*$/,''));
   if(st.id==='pannello'&&cpBad())return 'Correggi i dati del pannello segnati in rosso.';if(stepBad(st).length)return 'Correggi il valore segnato in rosso: '+S.bad[stepBad(st)[0]].err;
-  if(st.tasks){const t=st.tasks.find(x=>!taskOk(x));if(t)return `Prima completa il passo ${st.tasks.indexOf(t)+1}.`;const m=mineErr(st);if(m)return 'Manca la tua spiegazione: '+m}
+  if(st.tasks){const t=st.tasks.find(x=>!taskOk(x));if(t)return `Prima completa il passo ${st.tasks.indexOf(t)+1}.`}
   return 'Completa questa fase per andare avanti.'}
 
 // ---------- render ----------
@@ -107,7 +107,7 @@ function render(){
   if(st.report)loadPhotos();
   save();
 }
-function updNext(){const st=STEPS[S.step],ok=stepDone(st);['#nextBtn','#nextBtnM'].forEach(id=>{const b=$(id);if(b){b.classList.toggle('locked',!ok);b.innerHTML=ok?'Avanti →':'🔒 Avanti'}});
+function updNext(){const st=STEPS[S.step],ok=stepDone(st);['#nextBtn','#nextBtnM'].forEach(id=>{const b=$(id);if(b){b.classList.toggle('locked',!ok);const nx=STEPS[S.step+1];b.innerHTML=ok?(id==='#nextBtn'&&nx?`Avanti: ${nx.t} →`:'Avanti →'):`${ic('lock')} Avanti`}});
   $('#prog').style.width=(STEPS.filter(stepDone).length/(STEPS.length-1)*100)+'%';
   if(ok&&!_wasDone&&!st.report&&st.tasks)celebrate();_wasDone=ok}
 function tutorHTML(g){const open=S.tipsOpen??(window.innerWidth>860);
@@ -124,11 +124,16 @@ function refreshDyn(){
   if(st.alt)h+=`<details class="altr card"><summary>${ic('bulb')} Altre possibilità</summary><p class="hint" style="margin:8px 0 4px">In classe si usa il metodo del percorso. Queste sono le alternative che è bene conoscere:</p><ul>${st.alt.map(x=>`<li>${x}</li>`).join('')}</ul></details>`;
   if(st.tasks){const cur=st.tasks.findIndex(t=>!taskOk(t)),nd=st.tasks.filter(taskOk).length;
     h+=`<div class="card"><div class="taskhead"><h4>Passo dopo passo <span class="cnt">${nd}/${st.tasks.length}</span></h4><label class="chk sm"><input type="checkbox" id="fastChk" ${S.fast?'checked':''}> animazioni veloci</label></div><div class="tbar"><i style="width:${nd/st.tasks.length*100}%"></i></div>`;
-    st.tasks.forEach((t,i)=>{if(i<cur||cur<0)h+=doneTask(t);
-      else if(i===cur)h+=om.length?`<div class="task next">Prima completa i dati qui sopra: ${om.map(k=>NEED_NAMES[k]).join(', ')}.</div>`:blk||stepBad(st).length?`<div class="task next">Correggi il problema segnalato e poi riprendiamo da qui.</div>`:curTask(t,i,st.tasks.length);
-      else h+=`<div class="task next">Passo ${i+1} · ${{num:'un calcolo da fare tu',cell:'una ricerca in tabella',read:'una lettura in tabella',list:'una misura in commercio',pick:t.lampo?'una verifica rapida':'una domanda di controllo',prova:'una prova con numeri nuovi'}[t.kind]}</div>`});
+    const doneL=[],nextL=[];let curH='';
+    st.tasks.forEach((t,i)=>{if(i<cur||cur<0)doneL.push(doneTask(t));
+      else if(i===cur)curH=om.length?`<div class="task next">Prima completa i dati qui sopra: ${om.map(k=>NEED_NAMES[k]).join(', ')}.</div>`:blk||stepBad(st).length?`<div class="task next">Correggi il problema segnalato e poi riprendiamo da qui.</div>`:curTask(t,i,st.tasks.length);
+      else nextL.push({num:'un calcolo',cell:'una tabella',read:'una tabella',list:'una misura in commercio',pick:t.lampo?'una verifica rapida':'una domanda',prova:'una prova con numeri nuovi'}[t.kind])});
+    if(doneL.length>1)h+=`<details class="donegrp" ${S.doneOpen?'open':''}><summary>${ic('check')} ${doneL.length-1} ${doneL.length-1>1?'passi completati':'passo completato'} · tocca per rivederli</summary>${doneL.slice(0,-1).join('')}</details>`;
+    if(doneL.length)h+=doneL[doneL.length-1];h+=curH;
+    if(nextL.length)h+=`<div class="task next">Dopo questo passo: ${nextL.length} ${nextL.length>1?'passi':'passo'} (${[...new Set(nextL)].join(', ')})</div>`;
     h+='</div>';
-    if(tasksDone(st)&&st.mine&&!blk)h+=mineHTML(st)}
+    if(tasksDone(st)&&st.mine&&!blk)h+=mineHTML(st);
+    if(tasksDone(st)&&st.extra&&!blk)h+=provaHTML(st.extra)}
   const gv=st.gives&&!blk&&!om.length?safe(()=>st.gives(D),null):null;
   if(gv&&stepDone(st))h+=`<div class="result"><h4>✔ Risultato di questa fase</h4><div class="rg">${gv.map(([a,b])=>`<div><small>${a}</small><b>${b}</b></div>`).join('')}</div></div>`;
   const ae=document.activeElement,aeSel=ae&&ae.dataset&&(ae.dataset.slot?`[data-slot="${ae.dataset.slot}"]`:ae.dataset.res?`[data-res="${ae.dataset.res}"]`:ae.dataset.mine?'[data-mine]':null);
@@ -150,6 +155,11 @@ function symHTML(t,mode){const sl=t.slots(D),s=S.tk[t.id]||{},sv=s.sv||{};
 function foundNums(){const cur=S.step,out=[];for(const [sid,tid,lab,f,dec,u] of NUMS){const si=STEPS.findIndex(s=>s.id===sid);if(si<0)continue;
     const ok=si<cur?stepDone(STEPS[si]):si===cur&&(!tid||safe(()=>taskOk(findTask(tid)),false));if(!ok)continue;const v=safe(()=>f(D),null);if(v==null||isNaN(v))continue;out.push([lab,v,dec,u])}return out}
 function numsHTML(t){const L=foundNums();if(!L.length)return '';return `<div class="nums"><span>Numeri che hai già trovato (i più recenti per primi)</span>${L.reverse().map(([lab,v,dec,u])=>`<button class="numc" data-num="${String(fmt(v,dec))}" title="${xesc(lab)}"><small>${lab}</small><b>${fmt(v,dec)}</b> ${u}</button>`).join('')}</div>`}
+const SRC_TXT={'N × Ap':'si calcola: numero di pannelli × superficie di un pannello','il campo qui sopra':'è il valore che hai inserito nel campo in alto','il campo qui sopra (o 500)':'è il valore che hai inserito nel campo in alto (se è vuoto, si usano 500 mm c.a.)',
+ 'il passo precedente':'è il risultato del calcolo precedente','la scelta del passo precedente':'è il valore che hai scelto nella domanda precedente','la Tab. 7A (mm / 1000)':'si legge nella Tab. 7A in millimetri; per avere i metri si divide per 1000',
+ 'la consegna dell’esercizio':'è scritto nella consegna dell’esercizio','la fase dei pannelli':'è il risultato della fase “Quanti pannelli servono”','la scheda tecnica':'è scritto sulla scheda tecnica del pannello',
+ 'il calcolo della stringa':'è il risultato del calcolo della perdita della stringa','il calcolo dei tubi':'è il risultato del calcolo della perdita nei tubi','la scelta della taratura':'è la taratura che hai scelto per la valvola','la scelta dei litri per m²':'è il valore che hai scelto (50, 55 o 60 litri per m²)'};
+function srcText(w){if(SRC_TXT[w])return SRC_TXT[w];let m;if((m=w.match(/^il passo ([a-g])$/)))return `è il risultato del calcolo ${m[1]})`;if(/^la fase /.test(w))return 'è il risultato della '+w.slice(3);if(/^la Tab/.test(w))return 'si legge nella '+w.slice(3);if(/^la (sua )?scheda/.test(w))return 'è scritto sulla '+w.slice(3);return 'si trova in '+w}
 function legendHTML(t){const sl=t.slots(D);return `<div class="legend">${Object.keys(sl).map(k=>`<span><i class="sv">${k}</i> = ${sl[k][2]}</span>`).join('')}</div>`}
 function fOpts(t){const all=[[symOf(t),''],...altOf(t)],R=rngFrom(hashStr(seedStr()+'#f'+t.id)),idx=all.map((_,i)=>i);for(let i=idx.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[idx[i],idx[j]]=[idx[j],idx[i]]}return idx.map(i=>[i,all[i]])}
 function shuf(a,id){const R=rngFrom(hashStr(seedStr()+'#o'+id)),b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b}
@@ -161,22 +171,37 @@ function curTask(t,i,n){const s=tkS(t.id);let body='';const miss=s.miss||0;
     if(stg===0){body+=`<p class="sq">Quale formula usi? Leggi cosa vuol dire ogni lettera.</p>${legendHTML(t)}<div class="fopts">${fOpts(t).map(([j,[f]])=>`<button class="fopt ${s.fw&&s.fw.includes(j)?'no':''}" data-fopt="${t.id}" data-j="${j}">${symPlain(f)}</button>`).join('')}</div>`;
       if(s.fwhy)body+=`<div class="fb no">${s.fwhy}</div>`;if(t.memo&&(s.fw||[]).length)body+=`<div class="fb help">${ic('bulb')} Per ricordarla: ${t.memo}</div>`}
     if(stg===1){body+=`<p class="sq">Metti i numeri al posto delle lettere. Sotto trovi dove prenderli. Puoi anche toccare un numero già trovato: va nella casella selezionata.</p>${t.memo?`<div class="memo">${ic('bulb')} Per ricordare la formula: ${t.memo}</div>`:''}<div class="slotf">${symHTML(t,'in')}</div>
-      <div class="srcs">${slotKeys(t).map(k=>{const v=t.slots(D)[k],ok=s.sok&&s.sok[k];return `<div class="src ${ok===true?'ok':ok===false?'err':''}"><i class="sv">${k}</i> ${v[2]}: <span>lo trovi in ${v[3]}</span>${ok===false&&(s.sm&&s.sm[k]||0)>=2?` <b class="reveal">→ è ${fmt(v[0],v[1])}</b>`:''}</div>`}).join('')}</div>
+      <div class="srcs">${slotKeys(t).map(k=>{const v=t.slots(D)[k],ok=s.sok&&s.sok[k];return `<div class="src ${ok===true?'ok':ok===false?'err':''}"><i class="sv">${k}</i> <b>${v[2]}</b>: <span>${srcText(v[3])}.</span>${ok===false&&(s.sm&&s.sm[k]||0)>=2?` <b class="reveal">→ è ${fmt(v[0],v[1])}</b>`:''}</div>`}).join('')}</div>
       ${numsHTML(t)}<div class="tact"><button class="btn" data-chkslots="${t.id}">Controlla i numeri</button></div>`;if(s.smsg)body+=`<div class="fb no">${s.smsg}</div>`}
-    if(stg===2){body+=`<div class="board static"><div class="l1">${symHTML(t,'val')}</div></div><p class="sq">Ora fai il conto (anche con la calcolatrice) e scrivi il risultato.</p>
+    if(stg===2){body+=`<div class="board static"><div class="l1">${symHTML(t,'val').replace(/<b class="vv">([^<]*)<\/b>/g,'<button type="button" class="vv cnum" data-cnum="$1" title="Metti nella calcolatrice">$1</button>')}</div></div><div class="calcrow"><div><p class="sq">Fai il conto con la calcolatrice. Puoi toccare i numeri della formula per inserirli. Poi premi “Metti nel risultato” oppure scrivilo tu.</p>
       <div class="resrow"><input class="resin ${s.rmsg?'err':''}" data-res="${t.id}" inputmode="decimal" autocomplete="off" maxlength="14" value="${xesc(s.rv||'')}" placeholder="risultato"><span class="u">${t.unit}</span><button class="btn" data-chkres="${t.id}">Controlla</button></div>
-      ${s.rmsg?`<div class="fb no">${s.rmsg}</div>`:''}${(s.tries||0)>=3?`<div class="tact"><button class="btn sm ghost" data-showcalc="${t.id}">${ic('eye')} Mostrami il conto svolto</button></div>`:''}`}
+      ${s.rmsg?`<div class="fb no">${s.rmsg}</div>`:''}${(s.tries||0)>=3?`<div class="tact"><button class="btn sm ghost" data-showcalc="${t.id}">${ic('eye')} Mostrami il conto svolto</button></div>`:''}</div>${calcHTML()}</div>`}
     if(stg===3)body+=`<div class="board" id="bd-${t.id}"></div>`}
   if(t.kind==='cell'||t.kind==='read')body=`<div class="tblwrap" id="tb-${t.id}" data-tclick="${t.id}">${tblFor(t)}</div><div class="narr ${s.msg?'no':''}" id="nr-${t.id}">${s.msg||'👆 Tocca tu la cella giusta nella tabella.'}</div><div class="tact">${showBtn('Mostrami come si fa')}</div>`;
   if(t.kind==='list')body=`<div class="chips" id="ls-${t.id}">${t.list(D).map(v=>`<button class="chipv" data-chip="${t.id}" data-v="${v}">${fmt(v,0)} ${t.unit||''}</button>`).join('')}</div><div class="narr ${s.msg?'no':''}" id="nr-${t.id}">${s.msg||`Valore da raggiungere: <b>${fmt(t.thr(D),1)} ${t.unit||''}</b>. Tocca la misura giusta.`}</div><div class="tact">${showBtn('Mostrami')}</div>`;
-  if(t.kind==='prova'){const P=t.data(D),tr=s.tries||0;body=`<div class="pdata">${P.out.map(([k,nm,n,dec])=>`<span><i class="sv">${k}</i> = <b>${fmt(n,dec)}</b><small>${nm}</small></span>`).join('')}</div>
+  if(t.kind==='prova'){const P=t.data(D),tr=s.tries||0;body=`<div class="calcrow"><div><div class="pdata">${P.out.map(([k,nm,n,dec])=>`<button type="button" class="cnum" data-cnum="${fmt(n,dec)}" title="Metti nella calcolatrice"><i class="sv">${k}</i> = <b>${fmt(n,dec)}</b><small>${nm}</small></button>`).join('')}</div>
     <div class="resrow"><input class="resin ${s.rmsg?'err':''}" data-pres="${t.id}" inputmode="decimal" autocomplete="off" maxlength="14" value="${xesc(s.rv||'')}" placeholder="risultato"><span class="u">${t.unit}</span><button class="btn" data-chkprova="${t.id}">Controlla</button></div>
-    ${s.rmsg?`<div class="fb no">${s.rmsg}</div>`:''}${tr>=2?`<div class="fb help">Formula: <span class="mono">${symPlain(symOf(t.base))}</span></div>`:''}${tr>=4?`<div class="tact"><button class="btn sm ghost" data-psol="${t.id}">${ic('eye')} Mostrami la soluzione</button></div>`:''}`}
+    ${s.rmsg?`<div class="fb no">${s.rmsg}</div>`:''}${tr>=2?`<div class="fb help">Formula: <span class="mono">${symPlain(symOf(t.base))}</span></div>`:''}${tr>=4?`<div class="tact"><button class="btn sm ghost" data-psol="${t.id}">${ic('eye')} Mostrami la soluzione</button></div>`:''}</div>${calcHTML()}</div>`}
   if(t.kind==='pick'){const OP=t.correct?shuf(t.opts(D),t.id):t.opts(D);body=`<div class="opts ${t.lampo?'lampo':''}">${OP.map(([v,l,sm])=>`<button class="opt ${String(s.v)===String(v)?'sel':''}" data-topt="${t.id}" data-val="${xesc(v)}">${l}${sm?`<small>${sm}</small>`:''}</button>`).join('')}</div>`;
     if(s.v!=null&&!taskOk(t))body+=`<div class="fb no">${t.bad?t.bad(D):'Non è questa: riprova.'}</div>`;
     if(s.help&&t.help)body+=`<div class="fb help">${ic('bulb')} ${t.help(D)}</div>`;
     if(t.help)body+=`<div class="tact"><button class="btn sm ghost" data-thelp="${t.id}">${ic('bulb')} ${s.help?'Nascondi il suggerimento':'Suggerimento'}</button></div>`}
   return `<div class="task cur ${t.lampo?'lampo':''}" id="cur-${t.id}"><span class="tn">Passo ${i+1} di ${n}</span><div class="tq">${t.q(D)}</div>${body}</div>`}
+function provaHTML(t){const s=S.tk[t.id]||{},open=S.provaOpen||(s.tries&&!s.done);
+  return `<details class="card provad" ${open?'open':''}><summary>${ic('shuffle')} Allenamento facoltativo: la stessa formula con altri numeri${s.done?' <span class="okb">fatto</span>':''}</summary><p class="hint" style="margin:8px 0">Non serve per andare avanti: il tuo esercizio continua con “Avanti”. Fallo se vuoi esercitarti per la verifica.</p>${s.done?doneTask(t):curTask(t,0,1).replace(/<span class="tn">[^<]*<\/span>/,'')}</details>`}
+let CALC='',CALCR='';
+function calcHTML(){const K=[['C','c'],['⌫','b'],['(','('],[')',')'],['7'],['8'],['9'],['÷'],['4'],['5'],['6'],['×'],['1'],['2'],['3'],['−'],['0'],[','],['x²','²'],['+']];
+  return `<div class="calc" aria-label="Calcolatrice"><div class="chd">${ic('pencil')} Calcolatrice</div><input class="cdisp" data-calc="1" inputmode="decimal" autocomplete="off" value="${xesc(CALC)}" placeholder="0" aria-label="Espressione da calcolare"><div class="cres" id="cres">${CALCR}</div>
+  <div class="ckeys">${K.map(([l,v])=>`<button type="button" class="ck ${/[÷×−+]/.test(l)?'op':''} ${v==='c'||v==='b'?'fn':''}" data-ck="${xesc(v??l)}">${l}</button>`).join('')}<button type="button" class="ck eq" data-ck="=">=</button><button type="button" class="ck use" data-ck="use">Metti nel risultato</button></div></div>`}
+function calcEval(e){const x=String(e).replace(/×/g,'*').replace(/÷/g,'/').replace(/[−–]/g,'-').replace(/:/g,'/').replace(/\s/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(/,/g,'.').replace(/²/g,'**2').replace(/\^/g,'**');
+  if(!x||!/^[\d.+\-*/()]+$/.test(x))return NaN;try{const v=Function('return ('+x+')')();return typeof v==='number'&&isFinite(v)?v:NaN}catch(er){return NaN}}
+const cfmt=v=>String(+v.toFixed(4)).replace('.',',');
+function calcKey(k){const d=document.querySelector('.cdisp');if(d)CALC=d.value;
+  if(k==='c'){CALC='';CALCR=''}else if(k==='b')CALC=CALC.slice(0,-1);
+  else if(k==='='){const v=calcEval(CALC);if(isNaN(v))CALCR='<span class="no">Espressione non valida: controlla parentesi e segni.</span>';else{CALCR=`${xesc(CALC)} = <b>${cfmt(v)}</b>`;CALC=cfmt(v)}}
+  else if(k==='use'){let v=calcEval(CALC);if(isNaN(v)){CALCR='<span class="no">Prima fai il conto e premi =.</span>'}else{const r=document.querySelector('.task.cur .resin');if(r){r.value=cfmt(v);r.dispatchEvent(new Event('input',{bubbles:true}));r.focus();r.classList.add('filled');setTimeout(()=>r.classList.remove('filled'),500)}}}
+  else CALC+=k;
+  if(d){d.value=CALC;const c=$('#cres');if(c)c.innerHTML=CALCR;if(k!=='use')d.focus({preventScroll:true})}}
 function testaHTML(st){const c=st.scheda,open=S.testaOpen??true,pr=c.proc?safe(()=>c.proc(D),[]):(st.paper?safe(()=>st.paper(D),[]):[]);
   return `<details class="testa card" ${open?'open':''}><summary>Scheda della fase</summary><div class="sch"><div><b>Obiettivo</b><p>${c.ob}</p></div>
   <div><b>Dati necessari e fonte</b><ul>${c.dati.map(([a,f])=>`<li>${a}${f?` <span>· ${f}</span>`:''}</li>`).join('')}</ul></div>
@@ -185,8 +210,8 @@ function testaHTML(st){const c=st.scheda,open=S.testaOpen??true,pr=c.proc?safe((
   ${st.id==='copertina'?`<div><b>Metodo di lavoro, valido per ogni fase</b><ol>${METODO.map(x=>`<li>${x}</li>`).join('')}</ol></div>`:''}</div></details>`}
 function askList(st){const v=String(S.mine[st.id]||'');return (st.mine.ask||[]).map(([q,f])=>`<li class="${safe(()=>f(v,D),false)?'ok':''}">${ic('check')} ${q}</li>`).join('')}
 function mineHTML(st){const v=S.mine[st.id]||'',e=mineErr(st),w=words(v).length;
-  return `<div class="card mine ${e?'':'ok'}"><h4>Spiegazione personale</h4><p class="sq">${st.mine.q}</p>${st.mine.ask?`<p class="hint" style="margin:0 0 4px">Ragiona su queste domande e rispondi a tutte nel testo, con i numeri del tuo progetto. Ogni domanda diventa verde quando nel testo c’è la risposta.</p><ul class="ask" id="mask">${askList(st)}</ul>`:''}${st.mine.avvio?`<details class="avvio"><summary>${ic('pencil')} Aiutami a scrivere</summary><p class="hint" style="margin:6px 0">Un buon commento dice tre cose: <b>cosa hai fatto</b>, <b>con quali dati e da dove li hai presi</b>, <b>cosa hai ottenuto e perché</b>. Puoi partire da queste frasi: inseriscile e sostituisci ogni ___ con i tuoi numeri e le tue parole.</p><ol>${st.mine.avvio.map(x=>`<li>${xesc(x)}</li>`).join('')}</ol><button class="btn sm" data-avvio="${st.id}">Inserisci le frasi da completare</button></details>`:''}<textarea data-mine="${st.id}" rows="5" maxlength="1200" placeholder="${xesc(st.mine.start)}…">${xesc(v)}</textarea>
-   <div class="wc"><span id="mwc">${w} parole</span><span id="merr">${e?'⚠ '+e:'✔ Va bene: questo testo andrà nella tua relazione.'}</span></div></div>`}
+  return `<div class="card mine ${e?'':'ok'}"><h4>Spiegazione personale <small class="cnt">consigliata, non obbligatoria</small></h4><p class="sq">${st.mine.q}</p>${st.mine.ask?`<p class="hint" style="margin:0 0 4px">Queste domande ti aiutano a ragionare: ognuna diventa verde quando nel testo c’è la risposta. Scrivi come preferisci, puoi andare avanti quando vuoi.</p><ul class="ask" id="mask">${askList(st)}</ul>`:''}${st.mine.avvio?`<details class="avvio"><summary>${ic('pencil')} Aiutami a scrivere</summary><p class="hint" style="margin:6px 0">Un buon commento dice tre cose: <b>cosa hai fatto</b>, <b>con quali dati e da dove li hai presi</b>, <b>cosa hai ottenuto e perché</b>. Puoi partire da queste frasi: inseriscile e sostituisci ogni ___ con i tuoi numeri e le tue parole.</p><ol>${st.mine.avvio.map(x=>`<li>${xesc(x)}</li>`).join('')}</ol><button class="btn sm" data-avvio="${st.id}">Inserisci le frasi da completare</button></details>`:''}<textarea data-mine="${st.id}" rows="5" maxlength="5000" placeholder="${xesc(st.mine.start)}…">${xesc(v)}</textarea>
+   <div class="wc"><span id="mwc">${w} parole</span><span id="merr">${e?'Consiglio: '+e:'✔ Va bene: questo testo andrà nella tua relazione.'}</span></div></div>`}
 function figPanel(st){const vs=st.figs,i=clamp(S.vw[st.id]||0,0,vs.length-1),v=vs[i];
   const tabs=vs.length>1?`<div class="vtabs">${vs.map((x,j)=>`<button class="${j===i?'on':''}" data-view="${j}">${x.n}</button>`).join('')}</div>`:'';
   if(v.draw)return tabs+drawPanel(v.draw);
@@ -201,13 +226,13 @@ function renderNav(){let h='',g='';const fo=firstOpen();
   const rows=[];STEPS.forEach(s=>{if(s.gives&&stepDone(s))safe(()=>s.gives(D),[]).forEach(r=>rows.push(r))});
   if(rows.length)h+=`<div class="qnb"><h5>Riepilogo del progetto</h5>${rows.slice(0,30).map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('')}</div>`;
   h+=`<div class="qnb"><button data-reset="1"><span class="d">${ic('undo')}</span>Nuovo progetto</button></div>`;
-  $('#nav').innerHTML=h}
+  const ph=$('#phases');if(ph)ph.innerHTML=`<div class="phhead"><b>Le fasi del progetto</b><button class="tbtn" data-phclose="1" aria-label="Chiudi">✕</button></div><div class="nav">${h}</div>`;safe(()=>tutorObserve())}
 function go(i,fromPop){if(RUNNING)return;i=clamp(i|0,0,STEPS.length-1);const fo=firstOpen();
   if(i>fo){const st=STEPS[fo];toast(fo===S.step?whyNotDone(st):`Prima completa la fase ${fo+1}: ${st.t}`);if(fo!==S.step)i=fo;else return}
   _dir=i>=S.step?1:-1;document.documentElement.dataset.dir=_dir>0?'fwd':'back';const doIt=()=>{S.step=i;_lastCur='';_lastFig='';render()};
   if(document.startViewTransition&&!RM&&i!==S.step)document.startViewTransition(doIt);else doIt();if(!fromPop)try{history.pushState({s:i},'','#fase-'+(i+1))}catch(e){}
-  window.scrollTo({top:0,behavior:RM?'auto':'smooth'});$('#nav').classList.remove('open')}
-function toast(t){document.querySelectorAll('.toast').forEach(x=>x.remove());const d=document.createElement('div');d.className='toast';d.setAttribute('role','status');d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),3600)}
+  window.scrollTo({top:0,behavior:RM?'auto':'smooth'});$('#nav').classList.remove('open');document.body.classList.remove('phopen')}
+function toast(t){safe(()=>tutorSay('info',xesc(t)));document.querySelectorAll('.toast').forEach(x=>x.remove());const d=document.createElement('div');d.className='toast';d.setAttribute('role','status');d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),3600)}
 
 // ---------- effetti ----------
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -246,7 +271,7 @@ async function animList(t){const box=$('#ls-'+t.id),nr=$('#nr-'+t.id),thr=t.thr(
     nr.innerHTML=v>=thr-1e-9?`<b>${fmt(v,0)} ${t.unit}</b> ≥ ${fmt(thr,1)} ✔ è la misura giusta`:`${fmt(v,0)} ${t.unit} è meno di ${fmt(thr,1)}: troppo piccolo`;
     await sleep(T_(420));ch.classList.remove('scan');if(v===pick){ch.classList.add('pk','pop');break}ch.classList.add('seen')}await sleep(T_(1100))}
 async function lockRun(fn){if(RUNNING)return;RUNNING=true;document.body.classList.add('running');try{await fn()}catch(e){console.error(e)}RUNNING=false;document.body.classList.remove('running')}
-function finishTask(t,helped){const s=tkS(t.id);s.done=true;s.sig=sigOf(t);if(helped)s.helped=true;delete s.msg;refreshDyn();
+function finishTask(t,helped){CALC='';CALCR='';const s=tkS(t.id);s.done=true;s.sig=sigOf(t);if(helped)s.helped=true;delete s.msg;refreshDyn();
   const nx=document.querySelector('.task.cur,.mine textarea');if(nx)try{nx.scrollIntoView({block:'center',behavior:RM?'auto':'smooth'})}catch(e){}}
 
 // ---------- logica dei passi ----------
@@ -256,7 +281,7 @@ function checkProva(id){const t=findTask(id);if(!t)return;const s=tkS(id),v=pars
   const tol=Math.max(b.abs??0.05,(b.tol??0.01)*Math.abs(exp)*1.5);
   if(Math.abs(v-exp)<=tol){delete s.rmsg;burst($('#cur-'+id),16);finishTask(t,false);return}
   s.tries=(s.tries||0)+1;s.rmsg=s.tries===1?'Non torna. Scrivi prima la formula con le lettere, poi sostituisci i numeri nuovi.':s.tries<4?'Controlla la formula qui sotto e rifai il conto con calma.':'Rifai il conto passo per passo; se serve puoi vedere la soluzione.';refreshDyn();shake($('#cur-'+id))}
-function findTask(id){for(const s of STEPS)for(const t of (s.tasks||[]))if(t.id===id)return t;return null}
+function findTask(id){for(const s of STEPS){for(const t of (s.tasks||[]))if(t.id===id)return t;if(s.extra&&s.extra.id===id)return s.extra}return null}
 function checkSlots(id){const t=findTask(id);if(!t)return;const s=tkS(id),sl=t.slots(D);s.sok={};s.sm=s.sm||{};s.sv=s.sv||{};const bad=[];let mm='';
   for(const k of slotKeys(t)){const raw=s.sv[k],v=parseNum(raw),[val,dec]=sl[k];if(raw==null||String(raw).trim()===''){s.sok[k]=false;bad.push(k);continue}
     if(isNaN(v)){s.sok[k]=false;bad.push(k);s.sm[k]=(s.sm[k]||0)+1;continue}
@@ -287,11 +312,11 @@ function cellClick(t,el){const s=tkS(t.id),[r,c]=el.dataset.pos.split(',').map(N
   else m=t.help(D);
   if(s.miss>=3)m+=' Se vuoi, guarda il procedimento e poi ripetilo.';s.msg='✘ '+m;
   el.classList.add('wrongc');setTimeout(()=>el.classList.remove('wrongc'),700);const nr=$('#nr-'+t.id);nr.innerHTML=s.msg;nr.classList.add('no');shake(nr);
-  if(s.miss===3)refreshDyn();else save()}
+  if(s.miss===3)refreshDyn();else{save();safe(()=>tutorObserve())}}
 function chipClick(t,el){const s=tkS(t.id),v=+el.dataset.v,pick=listPick(t),thr=t.thr(D);
   if(v===pick){el.classList.add('pk','pop');burst(el,14);const nr=$('#nr-'+t.id);nr.innerHTML=`✔ Giusto! ${t.show?t.show(D):''}`;nr.classList.remove('no');lockRun(async()=>{await sleep(T_(900)||10);finishTask(t,false)});return}
   s.miss=(s.miss||0)+1;s.msg=v<thr?`✘ ${fmt(v,0)} ${t.unit} è meno di ${fmt(thr,1)}: troppo piccolo, non basta.`:`✘ ${fmt(v,0)} ${t.unit} basta, ma ce n’è uno più piccolo che basta già: in commercio si prende il primo che va bene.`;
-  el.classList.add('wrongc');setTimeout(()=>el.classList.remove('wrongc'),700);const nr=$('#nr-'+t.id);nr.innerHTML=s.msg;nr.classList.add('no');shake(nr);if(s.miss===3)refreshDyn();else save()}
+  el.classList.add('wrongc');setTimeout(()=>el.classList.remove('wrongc'),700);const nr=$('#nr-'+t.id);nr.innerHTML=s.msg;nr.classList.add('no');shake(nr);if(s.miss===3)refreshDyn();else{save();safe(()=>tutorObserve())}}
 
 // ---------- relazione e foto ----------
 const PH={line:'Il mio disegno della linea 3D (punto 2)',cent:'Il mio schema della centrale (punto 9)'};let PHOTOS={};
@@ -331,19 +356,19 @@ function setNum(k,t){const r=VALID[k]?checkNum(VALID[k],t.value):{v:parseNum(t.v
   if(r.err){S.bad[k]={raw:t.value,err:r.err};S[k]=null}else{delete S.bad[k];S[k]=r.v}
   t.classList.toggle('err',!!r.err);const ed=$('#e_'+k);if(ed)ed.textContent=r.err?'⚠ '+r.err:''}
 let _inT=0,_lastSlot=null;
-document.addEventListener('focusin',e=>{if(e.target.classList&&e.target.classList.contains('slot'))_lastSlot=e.target});
-document.addEventListener('input',e=>{const t=e.target;
+document.addEventListener('focusin',e=>{const t=e.target;if(t.classList&&t.classList.contains('slot'))_lastSlot=t;if(t.matches&&t.matches('input[data-k],select[data-k],textarea[data-k],input[data-cp]'))safe(()=>tutorField(t))});
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.calc){CALC=t.value;return}
   if(t.id==='fastChk'){S.fast=t.checked;save();return}
   if(t.dataset.slot){const [id,k]=t.dataset.slot.split(':'),s=tkS(id);s.sv=s.sv||{};s.sv[k]=t.value;document.querySelectorAll(`[data-slot="${t.dataset.slot}"]`).forEach(x=>{if(x!==t)x.value=t.value});t.classList.remove('ok','err');save();return}
   if(t.dataset.res){tkS(t.dataset.res).rv=t.value;t.classList.remove('err');save();return}
   if(t.dataset.pres){tkS(t.dataset.pres).rv=t.value;t.classList.remove('err');save();return}
-  if(t.dataset.mine){S.mine[t.dataset.mine]=t.value.slice(0,1200);const st=STEPS[S.step],er=mineErr(st);const w=$('#mwc');if(w)w.textContent=words(t.value).length+' parole';const m=$('#merr');if(m)m.textContent=er?'⚠ '+er:'✔ Va bene: questo testo andrà nella tua relazione.';const ak=$('#mask');if(ak)ak.innerHTML=askList(st);
+  if(t.dataset.mine){S.mine[t.dataset.mine]=t.value.slice(0,5000);const st=STEPS[S.step],er=mineErr(st);const w=$('#mwc');if(w)w.textContent=words(t.value).length+' parole';const m=$('#merr');if(m)m.textContent=er?'Consiglio: '+er:'✔ Va bene: questo testo andrà nella tua relazione.';const ak=$('#mask');if(ak)ak.innerHTML=askList(st);
     t.closest('.mine').classList.toggle('ok',!er);updNext();renderNav();save();return}
   if(RUNNING)return;
   if(t.dataset.cp){const k=t.dataset.cp;if(k==='n'){S.cp.n=t.value.slice(0,40);save();return}
     const r=checkNum(VALID_CP[k],t.value);if(r.err||r.v==null){S.bad['cp_'+k]={raw:t.value,err:r.err||'Questo dato serve.'};t.classList.add('err')}else{delete S.bad['cp_'+k];S.cp[k]=r.v;t.classList.remove('err')}
     const ed=$('#e_cp_'+k);if(ed)ed.textContent=S.bad['cp_'+k]?'⚠ '+S.bad['cp_'+k].err:'';clearTimeout(_inT);_inT=setTimeout(refreshDyn,300);return}
-  if(t.dataset.t==='long'){S[t.dataset.k]=t.value.slice(0,2000);save();return}
+  if(t.dataset.t==='long'){S[t.dataset.k]=t.value.slice(0,2000);if(t.dataset.k==='consegna'){const e=consErr(),c=$('#cerr');if(c){c.textContent=consMsg();c.className=e?'':'okt'}const ak=$('#cask');if(ak)ak.innerHTML=PRES_ASK.map(([q,f])=>`<li class="${safe(()=>f(t.value,D),false)?'ok':''}">${ic('check')} ${q}</li>`).join('');const was=t.dataset.okc==='1',now=!e;t.dataset.okc=now?'1':'0';if(!ownMissing(STEPS[S.step]).length)S.seen[STEPS[S.step].id]=1;if(was!==now){clearTimeout(_inT);_inT=setTimeout(refreshDyn,300)}else{updNext();renderNav()}}save();return}
   if(t.dataset.k&&t.tagName!=='SELECT'&&t.type!=='checkbox'){const k=t.dataset.k;
     if(t.dataset.t==='s'){S[k]=t.value.slice(0,40);const er=(k==='nome'||k==='cognome')?nameErr(t.value):'';t.classList.toggle('miss',!t.value.trim());t.classList.toggle('err',!!er);const ed=$('#e_'+k);if(ed)ed.textContent=er?'⚠ '+er:'';
       if(!ownMissing(STEPS[S.step]).length)S.seen[STEPS[S.step].id]=1;if(STEPS[S.step].report){save();updNext()}else{clearTimeout(_inT);_inT=setTimeout(refreshDyn,300)}return}
@@ -356,21 +381,27 @@ document.addEventListener('change',async e=>{const t=e.target;
     if(k==='prov'){S.coef=null;if(S.prov&&PROVINCE[S.prov]){S.Tp=REGIONI[PROVINCE[S.prov].reg].p[S.prov];delete S.bad.Tp}else S.Tp=null}return render()}
   if(t.dataset.k&&t.type==='checkbox'){S[t.dataset.k]=t.checked;return refreshDyn()}
   if(t.dataset.k&&t.tagName==='INPUT'&&t.dataset.t!=='s'&&t.type!=='range'){clearTimeout(_inT);refreshDyn()}});
-document.addEventListener('toggle',e=>{const t=e.target;if(!t.classList)return;if(t.classList.contains('more')){S.tipsOpen=t.open;save()}if(t.classList.contains('paper')){S.paperOpen=t.open;save()}if(t.classList.contains('testa')){S.testaOpen=t.open;save()}},true);
-document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelector('.lbox')?.remove();
-  if(e.key==='Enter'&&e.target.tagName==='INPUT'){const t=e.target;
+document.addEventListener('toggle',e=>{const t=e.target;if(!t.classList)return;if(t.classList.contains('more')){S.tipsOpen=t.open;save()}if(t.classList.contains('paper')){S.paperOpen=t.open;save()}if(t.classList.contains('donegrp')){S.doneOpen=t.open;save()}if(t.classList.contains('testa')){S.testaOpen=t.open;save()}if(t.classList.contains('provad')){S.provaOpen=t.open;save()}},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelector('.lbox')?.remove();document.body.classList.remove('phopen');$('#nav').classList.remove('open');document.querySelector('.glpop')?.remove()}
+  if(e.key==='Enter'&&e.target.tagName==='INPUT'){const t=e.target;if(t.dataset.calc){e.preventDefault();calcKey('=');return}
     if(t.dataset.slot){e.preventDefault();const all=[...document.querySelectorAll('input.slot')],i=all.indexOf(t);if(i<all.length-1)all[i+1].focus();else checkSlots(t.dataset.slot.split(':')[0]);return}
     if(t.dataset.res){e.preventDefault();checkRes(t.dataset.res);return}
     if(t.dataset.pres){e.preventDefault();checkProva(t.dataset.pres);return}if(t.type!=='file')t.blur()}});
 document.addEventListener('click',e=>{
   const gl=e.target.closest('.gl');if(gl){glossPop(gl);return}
+  const ckb=e.target.closest('[data-ck]');if(ckb){calcKey(ckb.dataset.ck);return}
+  const cnb=e.target.closest('[data-cnum]');if(cnb){const d=document.querySelector('.cdisp');if(d){CALC=d.value+cnb.dataset.cnum;d.value=CALC;d.focus({preventScroll:true})}return}
+  if(e.target.closest('#tmini')){$('#nav').classList.toggle('open');return}
+  if(e.target.classList&&e.target.classList.contains('phback')){document.body.classList.remove('phopen');return}
   if(!e.target.closest('.glpop'))document.querySelector('.glpop')?.remove();
   if(e.target.closest('.lb-x')){document.querySelector('.lbox')?.remove();return}
   if(RUNNING&&e.target.closest('button,[data-pos]')){toast('Aspetta un attimo: sto finendo.');e.preventDefault();return}
   const cell=e.target.closest('[data-tclick] [data-pos]');if(cell){const box=cell.closest('[data-tclick]'),t=findTask(box.dataset.tclick);if(t&&!taskOk(t))cellClick(t,cell);return}
   const fz=e.target.closest('.fig');if(fz&&!e.target.closest('button')&&!fz.closest('.drawp')){const sv=fz.querySelector('svg');if(sv){const o=document.createElement('div');o.className='lbox';o.innerHTML=`<div class="lb-top"><span>${xesc(fz.querySelector('.cap')?.textContent||'Figura')}</span><button class="tbtn lb-x">✕ Chiudi</button></div><div class="lb-in">${sv.outerHTML}</div>`;document.body.appendChild(o);return}}
   const b=e.target.closest('button');if(!b||b.disabled)return;
-  if(b.id==='menuBtn'){$('#nav').classList.toggle('open');return}
+  if(b.id==='menuBtn'||b.dataset.tut==='fasi'){document.body.classList.toggle('phopen');$('#nav').classList.remove('open');return}
+  if(b.dataset.phclose){document.body.classList.remove('phopen');return}
+  if(b.dataset.tut==='help'){tutorHelp();return}
   if(b.id==='brand')return go(0);
   if(b.id==='varBtn'||b.id==='varBtn2'){S.variant=(S.variant||0)+1;render();toast(`Versione ${S.variant+1}: nuova impaginazione, nuovi disegni e frasi`);return}
   if(b.dataset.reset){if(confirm('Vuoi iniziare un progetto nuovo? I dati e i passi fatti verranno cancellati (nome e classe restano).')){const keep={nome:S.nome,cognome:S.cognome,classe:S.classe,docente:S.docente,seen:{copertina:1}};S=Object.assign(fresh(),keep);saveNow();go(1)}return}
@@ -385,6 +416,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.fopt){const id=b.dataset.fopt,t=findTask(id),s=tkS(id),j=+b.dataset.j;if(!t)return;
     if(j===0){s.stg=1;delete s.fwhy;refreshDyn();const f=document.querySelector('input.slot');if(f){f.focus();burst(f,10)}}else{s.fw=[...new Set([...(s.fw||[]),j])];s.fwhy='✘ '+(altOf(t)[j-1]||['',''])[1];refreshDyn();shake($('#cur-'+id))}return}
   if(b.dataset.num!=null){const ins=[...document.querySelectorAll('input.slot')];let tg=ins.find(x=>x===_lastSlot)||ins.find(x=>!x.value.trim())||ins[0];if(tg){tg.value=b.dataset.num;tg.dispatchEvent(new Event('input',{bubbles:true}));tg.classList.add('filled');setTimeout(()=>tg.classList.remove('filled'),500);const nx=ins[ins.indexOf(tg)+1];if(nx&&!nx.value.trim()){nx.focus();_lastSlot=nx}else{tg.focus();_lastSlot=tg}}return}
+  if(b.dataset.pavvio){const ta=document.querySelector('[data-k="consegna"]');if(ta){ta.value=(ta.value.trim()?ta.value.trim()+' ':'')+PRES_AVVIO.join(' ');ta.dispatchEvent(new Event('input',{bubbles:true}));ta.focus();const i=ta.value.indexOf('___');if(i>=0)ta.setSelectionRange(i,i+3)}return}
   if(b.dataset.avvio){const st=STEPS.find(x=>x.id===b.dataset.avvio),ta=document.querySelector('[data-mine]');if(st&&ta){const add=st.mine.avvio.join(' ');ta.value=(ta.value.trim()?ta.value.trim()+' ':'')+add;ta.dispatchEvent(new Event('input',{bubbles:true}));ta.focus();const i=ta.value.indexOf('___');if(i>=0)ta.setSelectionRange(i,i+3)}return}
   if(b.dataset.chkslots)return checkSlots(b.dataset.chkslots);
   if(b.dataset.chkres)return checkRes(b.dataset.chkres);

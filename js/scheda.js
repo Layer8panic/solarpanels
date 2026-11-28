@@ -23,7 +23,7 @@ function buildTraining(){
     if(st.paper){doc.p('**Procedimento:**');doc.num(safe(()=>st.paper(D),[]).map(strip))}
     for(const t of ts){const q=strip(safe(()=>t.q(D),''));
       if(t.kind==='num'){const sl=t.slots(D),keys=slotKeys(t);doc.p(`**${q}**`);doc.cp(`Formula: ${blankLine(28)}`);
-        doc.p('Dati: '+keys.map(k=>`${k} = ${blankLine(8)} (${sl[k][2]}, da ${strip(sl[k][3])})`).join('; ')+'.');
+        doc.p('Dati: '+keys.map(k=>`${k} = ${blankLine(8)} (${sl[k][2]}: ${srcText(sl[k][3])})`).join('; ')+'.');
         doc.cp(`Calcolo: ${blankLine(40)}`);doc.cp(`Risultato: ${blankLine(14)} ${t.unit}`)}
       else if(t.kind==='pick')doc.p(`**Domanda.** ${q} ${blankLine(40)}`);
       else doc.p(`**Tabella.** ${q} Valore letto: ${blankLine(12)}`)}}

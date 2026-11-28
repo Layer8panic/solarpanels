@@ -13,13 +13,13 @@ const STEPS=[
  figs:[{n:'L’impianto da progettare',f:D=>figImpianto(D,{mini:true})}]},
 
 {id:'casa',grp:'Dati dell’esercizio',t:'L’edificio e la località',
- tutor:D=>({msg:'Si parte dai dati dell’esercizio, cioè dal testo che il docente consegna (la <b>consegna</b>). Se ce l’hai, trascrivila: andrà all’inizio della relazione. Poi inserisci <b>superficie abitata</b>, <b>tipo di edificio</b>, <b>piani</b> e <b>provincia</b>.',
+ tutor:D=>({msg:'La relazione si apre con la <b>consegna</b>, cioè il testo dell’esercizio dato dal docente. Se ce l’hai, trascrivila. Se non ce l’hai, scrivi tu una breve <b>presentazione del progetto</b>: ti guido frase per frase. Poi inserisci <b>superficie abitata</b>, <b>tipo di edificio</b>, <b>piani</b> e <b>provincia</b>.',
   dove:'Tutti questi dati sono scritti nella consegna. Esempio di consegna: “Villetta unifamiliare di 180 m² in provincia di Agrigento, tetto a falda inclinata di 35° esposto a sud”.',
   perche:`Dalla provincia si ricava la <b>zona climatica</b> (Italia Nord, Centro o Sud): più il clima è soleggiato, meno superficie di pannelli serve.${S.prov?` ${xesc(S.prov)} → <b>Italia ${D.zona}</b>.`:''}`}),
- form:D=>`<div class="ctrl"><label>Consegna dell’esercizio (facoltativa)</label><textarea data-k="consegna" data-t="long" rows="3" maxlength="2000" placeholder="Trascrivi qui il testo dell’esercizio, se ti è stato consegnato">${xesc(S.consegna||'')}</textarea><div class="sug">Se la scrivi, apre la relazione al posto del testo generato dall’app.</div></div>
+ form:D=>`${consHTML(D)}
   <div class="g2"><div>${numf('A','Superficie abitata','m²',20,5000,1,'area dei pavimenti della casa, in metri quadrati: è scritta nella consegna')}${sel('edificio','Tipo di edificio',[['villetta','Villetta unifamiliare'],['palazzina','Palazzina (impianto medio-grande)']])}<div class="sug">una villetta ha un impianto “di piccole dimensioni”, una palazzina “medio-grande”</div>${numf('piani','Piani dell’edificio','',1,6,1,'servono a stimare la lunghezza dei tubi e l’altezza dell’impianto')}</div>
   <div><div class="ctrl"><label>Provincia</label><select data-k="prov" class="${isNull(S.prov)?'miss':''}"><option value="">Scegli…</option>${provOpts()}</select><div class="sug">la località in cui si trova l’edificio</div></div>${S.prov?`<div class="note">Zona climatica: <b>Italia ${D.zona}</b> (${xesc(D.reg)})</div>`:''}</div></div>`,
- need:['A','prov'],
+ need:['consegna','A','prov'],
  gives:D=>[['Superficie',f0(D.A)+' m²'],['Zona',`Italia ${D.zona}`]],
  figs:[{n:'Le tre zone d’Italia',f:D=>figLat(D)}]},
 
@@ -144,7 +144,7 @@ const STEPS=[
   {id:'h4',kind:'num',unit:'mm c.a.',q:()=>'Calcola la <b>perdita nei tubi</b>.',sym:'Hc = {r} × {Lt}',alt:[['Hc = {r} × {L}','Il circuito comprende andata e ritorno: si usa Lt.'],['Hc = {r} + {Lt}','r è la perdita per metro: va moltiplicata per i metri.']],
    slots:D=>({r:[D.r,0,'perdita per metro','la Tab. 7A'],Lt:[D.Ltot,1,'lunghezza totale','la fase “Il tubo”'],L:[D.Lone,1,'distanza di sola andata','la consegna dell’esercizio']}),exp:D=>D.Hcont,tol:0.01,abs:0.5,why:()=>'Perdita imposta per metro moltiplicata per i metri di tubo.',show:D=>`Hc = ${D.r} × ${f1(D.Ltot)} = ${f0(D.Hcont)} mm c.a.`},
   {id:'h5',kind:'num',unit:'mm c.a.',tol:0.03,abs:3,q:()=>'Calcola la <b>prevalenza H</b> della pompa.',sym:'H = ({Hs} + {Hc}) × {fg} + {Hx}',alt:[['H = {Hs} + {Hc} + {Hx}','Manca il fattore del glicole.'],['H = ({Hs} + {Hc} + {Hx}) × {fg}','Il fattore del glicole si applica solo alla parentesi: lo scambiatore ha già il suo valore di scheda.']],
-   slots:D=>({Hs:[D.Hfield,0,'perdita della stringa','il passo 2'],Hc:[D.Hcont,0,'perdita nei tubi','il passo 3'],fg:[D.fg,2,'fattore del glicole','la fase “Il fluido vettore”'],Hx:[D.Hsc,0,'perdita dello scambiatore','il campo qui sopra (o 500)']}),exp:D=>D.Htot,
+   slots:D=>({Hs:[D.Hfield,0,'perdita della stringa','il calcolo della stringa'],Hc:[D.Hcont,0,'perdita nei tubi','il calcolo dei tubi'],fg:[D.fg,2,'fattore del glicole','la fase “Il fluido vettore”'],Hx:[D.Hsc,0,'perdita dello scambiatore','il campo qui sopra (o 500)']}),exp:D=>D.Htot,
    mid:D=>`Parentesi: ${f0(D.Hsum)}; × ${f2(D.fg)} = ${f0(D.Hsum*D.fg)}; + ${f0(D.Hsc)}.`,traps:D=>[[D.Hsum+D.Hsc,'Manca il fattore del glicole.'],[(D.Hsum+D.Hsc)*D.fg,'Il fattore del glicole va applicato solo alla parentesi.']],why:()=>'Si sommano stringa e tubi, si moltiplica per il fattore del glicole e si aggiunge la perdita dello scambiatore.',show:D=>`H = ${f0(D.Htot)} mm c.a. = ${f2(D.Htot/1000)} m c.a.`},
   {id:'h6',kind:'num',unit:'m c.a.',abs:0.02,q:()=>'Converti la prevalenza in <b>m c.a.</b>, l’unità dei cataloghi.',sym:'H = {Hmm} / 1000',alt:[['H = {Hmm} / 100','In un metro ci sono 1000 millimetri.'],['H = {Hmm} × 1000','Passando da mm a m il numero diminuisce.']],
    slots:D=>({Hmm:[D.Htot,0,'prevalenza in mm c.a.','il passo precedente']}),exp:D=>D.Htot/1000,why:()=>'1 m = 1000 mm.',show:D=>`H = ${f2(D.Htot/1000)} m c.a.`},
@@ -191,7 +191,7 @@ const STEPS=[
   {id:'v5',kind:'num',unit:'bar',abs:0.06,q:()=>'e) <b>Pressione di precarica</b> Pi.',sym:'Pi = {H} / 10,2 + 0,5',alt:[['Pi = {H} × 10,2 + 0,5','10,2 m d’acqua corrispondono a 1 bar: i metri si dividono.'],['Pi = {H} / 10,2','Manca il mezzo bar che garantisce pressione nel punto più alto.']],
    slots:D=>({H:[D.Hst,1,'altezza dal vaso al punto più alto','il campo qui sopra']}),exp:D=>D.Pi,why:()=>'Pressione statica dell’altezza di liquido più 0,5 bar.',show:D=>`Pi = ${f1(D.Hst)} / 10,2 + 0,5 ≈ ${f1(D.Pi)} bar`},
   {id:'v6',kind:'num',unit:'bar',abs:0.01,q:()=>'f) <b>Pressione finale</b> Pf.',sym:'Pf = {Pv} − 0,5',alt:[['Pf = {Pv} + 0,5','Il vaso lavora sotto la taratura, altrimenti la valvola scarica.'],['Pf = {Pv}','Serve mezzo bar di margine prima dell’apertura della valvola.']],
-   slots:D=>({Pv:[D.Pvs,0,'taratura della valvola','la scelta al passo 1']}),exp:D=>D.Pf,why:()=>'Mezzo bar di margine sotto la taratura.',show:D=>`Pf = ${f1(D.Pvs)} − 0,5 = ${f1(D.Pf)} bar`},
+   slots:D=>({Pv:[D.Pvs,0,'taratura della valvola','la scelta della taratura']}),exp:D=>D.Pf,why:()=>'Mezzo bar di margine sotto la taratura.',show:D=>`Pf = ${f1(D.Pvs)} − 0,5 = ${f1(D.Pf)} bar`},
   {id:'v7',kind:'num',unit:'l',tol:0.05,abs:0.4,q:()=>'g) <b>Volume nominale</b> del vaso.',sym:'Vn = {Vu} × ({Pf} + 1) / ({Pf} − {Pi})',alt:[['Vn = {Vu} × ({Pf} − {Pi}) / ({Pf} + 1)','La frazione è invertita: il vaso deve risultare più grande del volume utile.'],['Vn = {Vu} × {Pf} / ({Pf} − {Pi})','Il +1 trasforma la pressione relativa in assoluta.']],
    slots:D=>({Vu:[D.Vu,1,'volume utile','il passo d'],Pf:[D.Pf,1,'pressione finale','il passo f'],Pi:[D.Pi,1,'pressione di precarica','il passo e']}),exp:D=>D.Vn,mid:D=>`(${f1(D.Pf)} + 1) / (${f1(D.Pf)} − ${f1(D.Pi)}) = ${f2((D.Pf+1)/(D.Pf-D.Pi))}; poi × ${f1(D.Vu)}.`,why:()=>'Formula del vaso chiuso con pressioni assolute.',show:D=>`Vn = ${f1(D.Vn)} l`},
   {id:'v8',kind:'list',list:()=>VASI_COMM.slice(0,8),thr:D=>D.Vn,unit:'l',q:D=>`Tocca tra i vasi in commercio il primo <b>uguale o superiore</b> a ${f1(D.Vn)} l.`,why:()=>'I vasi si vendono in taglie fisse: si prende la taglia immediatamente superiore, mai inferiore.',show:D=>`Vaso da ${D.vaso} l`},
@@ -210,7 +210,7 @@ const STEPS=[
  tasks:[
   {id:'s0',kind:'pick',key:'kV',q:()=>'Quanti litri per m² adotti?',opts:()=>[[50,'50 l/m²'],[55,'55 l/m²'],[60,'60 l/m²']],help:()=>'Più litri danno più riserva nelle giornate nuvolose ma richiedono più tempo per scaldarsi.',why:()=>'La regola indica da 50 a 60 litri per m²: la scelta spetta al progettista.'},
   {id:'s1',kind:'num',unit:'litri',tol:0.02,abs:1,q:()=>'Calcola il <b>volume</b> del serbatoio.',sym:'V = {k} × {S}',alt:[['V = {k} × {N}','La regola vale per m² di pannello, non per pannello.'],['V = {k} / {S}','Più superficie significa più calore da accumulare: si moltiplica.']],
-   slots:D=>({k:[D.kV,0,'litri per m²','la scelta al passo 1'],S:[D.Snet,2,'superficie installata','la fase dei pannelli'],N:[D.N,0,'numero di pannelli','la fase dei pannelli']}),exp:D=>D.Vcalc,why:()=>'Litri per m² moltiplicati per i m² di pannelli.',show:D=>`V = ${D.kV} × ${f2(D.Snet)} = ${f0(D.Vcalc)} l`},
+   slots:D=>({k:[D.kV,0,'litri per m²','la scelta dei litri per m²'],S:[D.Snet,2,'superficie installata','la fase dei pannelli'],N:[D.N,0,'numero di pannelli','la fase dei pannelli']}),exp:D=>D.Vcalc,why:()=>'Litri per m² moltiplicati per i m² di pannelli.',show:D=>`V = ${D.kV} × ${f2(D.Snet)} = ${f0(D.Vcalc)} l`},
   {id:'s2',kind:'list',list:()=>SERBATOI_COMM.slice(0,9),thr:D=>D.Vcalc,unit:'l',q:D=>`Tocca tra le taglie in commercio il primo serbatoio <b>uguale o superiore</b> a ${f0(D.Vcalc)} l.`,why:()=>'Si prende la taglia di catalogo immediatamente superiore.',show:D=>`Serbatoio da ${D.Vtank} l`},
   {id:'s3',kind:'pick',key:'tank',q:()=>'Che tipo di serbatoio?',opts:()=>[['ss','Semplice serpentino','solo il circuito solare'],['ds','Doppio serpentino','solare + caldaia'],['tit','Tank in tank','riscaldamento + ACS']],help:()=>'Il serpentino è il tubo a spirale in cui passa il liquido dei pannelli.',why:()=>'Il numero di serpentini dipende da quante fonti scaldano l’acqua del serbatoio.'},
   {id:'s4',kind:'pick',key:'_s4',q:()=>'Domanda di controllo: dove si colloca la sonda S2 del serbatoio?',opts:()=>[['a','In basso, vicino al serpentino solare'],['b','In alto, all’uscita dell’acqua calda'],['c','Sul tubo dell’acqua fredda, fuori dal serbatoio']],correct:()=>'a',bad:()=>'Non è questa: la centralina deve conoscere la temperatura dove arriva il calore del sole.',help:()=>'La pompa parte quando il pannello è più caldo dell’acqua vicino al serpentino.'}],
@@ -236,8 +236,8 @@ const STEPS=[
  tutor:D=>({msg:'Controlla l’elenco delle fasi e scarica la relazione in 11 punti, con i dati, i calcoli, le spiegazioni personali e i disegni del progetto.'})}
 ];
 const GROUPS=[...new Set(STEPS.map(s=>s.grp))];
-const NEED_NAMES={nome:'il nome',cognome:'il cognome',A:'la superficie abitata',prov:'la provincia',tilt:'l’inclinazione della falda',Lone:'la distanza tra pannelli e centrale termica',Vsc:'i litri dello scambiatore'};
-const NEED_STEP={nome:'copertina',cognome:'copertina',A:'casa',prov:'casa',tilt:'tetto',Lone:'tubi',Vsc:'vaso'};
+const NEED_NAMES={consegna:'la consegna o la presentazione del progetto',piani:'I piani',Hst:'L’altezza dell’impianto',Hsc:'La perdita dello scambiatore',nome:'il nome',cognome:'il cognome',A:'la superficie abitata',prov:'la provincia',tilt:'l’inclinazione della falda',Lone:'la distanza tra pannelli e centrale termica',Vsc:'i litri dello scambiatore'};
+const NEED_STEP={consegna:'casa',nome:'copertina',cognome:'copertina',A:'casa',prov:'casa',tilt:'tetto',Lone:'tubi',Vsc:'vaso'};
 
 // ===================== VERIFICHE RAPIDE: all'inizio di ogni fase =====================
 const LAMPO={
@@ -310,11 +310,11 @@ for(const st of STEPS)if(MINEQ[st.id]&&st.mine)st.mine.ask=MINEQ[st.id];
 const PROVA={numero:'n3',tubi:'g1',isola:'i6',pompa:'h2',scamb:'q1',vaso:'v4',serb:'s1'};
 function evalSym(sym,vals){let e=sym.slice(sym.indexOf('=')+1).replace(/\{(\w+)\}/g,(m,k)=>'('+vals[k]+')').replace(/×/g,'*').replace(/−/g,'-').replace(/²/g,'**2').replace(/(\d),(\d)/g,'$1.$2');return Function('return '+e)()}
 for(const st of STEPS){const id=PROVA[st.id];if(!id)continue;const base=st.tasks.find(t=>t.id===id);if(!base)continue;
-  st.tasks.push({id:'P_'+st.id,kind:'prova',base,unit:base.unit,
+  st.extra=({id:'P_'+st.id,kind:'prova',base,unit:base.unit,
    data:D=>{const sl=base.slots(D),R=rngFrom(hashStr(seedStr()+'#prova'+st.id)),keys=slotKeys(base),vals={},out=[];
      for(const k of keys){const [v,dec]=sl[k];let n=v*(0.65+0.7*R());n=dec===0?Math.max(1,Math.round(n)):+n.toFixed(dec);if(n===v)n=+(dec===0?v+1:v*1.1).toFixed(dec);vals[k]=n;out.push([k,sl[k][2],n,dec])}
      return {vals,out,exp:evalSym(symOf(base),vals)}},
-   q:()=>'Prova con numeri nuovi: la stessa grandezza per un altro impianto. Scrivi la formula sul quaderno, poi il risultato.'})}
+   q:()=>'Stessa formula, numeri di un altro impianto. Scrivi la formula sul quaderno, poi il risultato.'})}
 
 // ===================== NUMERI GIÀ TROVATI E TRUCCHI PER RICORDARE LE FORMULE =====================
 const NUMS=[
@@ -347,3 +347,22 @@ const AVVIO={
  serb:['Ho usato la regola di ___ litri per ogni m² di pannello.','Il volume calcolato è V = ___ × ___ = ___ l.','Ho scelto un serbatoio da ___ l a ___ serpentino perché ___.'],
  schemi:['La centralina confronta le temperature misurate dalle sonde ___.','La pompa parte quando la differenza supera ΔT = ___ °C.','In caso di surriscaldamento ___.','L’impianto è protetto da ___ e da ___.']};
 for(const st of STEPS)if(AVVIO[st.id]&&st.mine)st.mine.avvio=AVVIO[st.id];
+
+// ===================== CONSEGNA O PRESENTAZIONE DEL PROGETTO =====================
+const PRES_ASK=[['Che edificio è e quanto è grande?',(t,D)=>/villett|palazzin|casa|edifici|abitazion/i.test(t)&&nb(t,D.A)],['Dove si trova (provincia)?',(t,D)=>!!S.prov&&t.toLowerCase().includes(String(S.prov).toLowerCase())],['Che impianto si deve progettare?',t=>/pannell|solar|collettor/i.test(t)],['Per quali servizi (acqua calda sanitaria e riscaldamento)?',t=>/acqua calda|sanitari|idrosanitar|ACS/i.test(t)&&/riscald/i.test(t)],['Cosa si deve fare (dimensionare l’impianto)?',t=>/dimension|progett|calcol/i.test(t)]];
+const PRES_AVVIO=['Il progetto riguarda una ___ di ___ m² nella provincia di ___.','Si deve realizzare un impianto a pannelli solari per un servizio combinato: acqua calda sanitaria e riscaldamento a ___.','Occorre dimensionare l’impianto e disporre i pannelli sul tetto, che è a falda inclinata di ___° ed esposto a ___.'];
+function consErr(){const m=S.consMode,t=String(S.consegna||'').trim();if(!m)return 'Indica se hai la consegna del docente oppure se scrivi tu la presentazione.';if(!t)return m==='ho'?'Trascrivi la consegna: aprirà la relazione.':'Scrivi la presentazione: aprirà la relazione.';return ''}
+function consTip(){const m=S.consMode,t=String(S.consegna||'').trim(),w=words(t);
+  if(!m)return 'Indica se hai la consegna del docente oppure se scrivi tu la presentazione.';
+  if(/_{3}/.test(t))return 'Ci sono ancora spazi ___ da completare.';
+  if(m==='ho')return w.length<12?'Controlla di aver copiato tutta la consegna, con tutti i dati.':'';
+  if(w.length<20)return `Prova ad arrivare almeno a 20 parole (ora ${w.length}).`;
+  const miss=PRES_ASK.filter(([q,f])=>!safe(()=>f(t,D),false));return miss.length?'Potresti aggiungere: '+miss[0][0]:''}
+function consMsg(){const e=consErr();if(e)return '⚠ '+e;const c=consTip();return c?'Consiglio: '+c+' Puoi comunque andare avanti.':'✔ Va bene: aprirà la relazione.'}
+function consHTML(D){const m=S.consMode,t=String(S.consegna||''),e=consErr();
+  let h=`<div class="ctrl cons"><label>La consegna dell’esercizio</label><div class="opts"><button class="opt ${m==='ho'?'sel':''}" data-set="consMode" data-val="ho">Ho la consegna<small>la trascrivo</small></button><button class="opt ${m==='no'?'sel':''}" data-set="consMode" data-val="no">Non ho la consegna<small>scrivo la presentazione</small></button></div>`;
+  if(m==='ho')h+=`<p class="hint">Copia il testo dell’esercizio così com’è, con tutti i dati: superficie, località, tetto, eventuali lunghezze. Aprirà la relazione.</p>`;
+  if(m==='no')h+=`<p class="hint">Scrivi tre o quattro frasi che presentano il progetto. Rispondi a tutte le domande: ognuna diventa verde quando nel testo c’è la risposta.</p><ul class="ask" id="cask">${PRES_ASK.map(([q,f])=>`<li class="${safe(()=>f(t,D),false)?'ok':''}">${ic('check')} ${q}</li>`).join('')}</ul>
+    <details class="avvio"><summary>${ic('pencil')} Aiutami a scrivere</summary><ol>${PRES_AVVIO.map(x=>`<li>${xesc(x)}</li>`).join('')}</ol><button class="btn sm" data-pavvio="1">Inserisci le frasi da completare</button></details>`;
+  if(m)h+=`<textarea data-k="consegna" data-t="long" rows="4" maxlength="2000" placeholder="${m==='ho'?'Trascrivi qui la consegna':'Il progetto riguarda…'}">${xesc(t)}</textarea><div class="wc"><span id="cerr" class="${e?'':'okt'}">${consMsg()}</span></div>`;
+  return h+'</div>'}
