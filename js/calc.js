@@ -25,7 +25,7 @@ function fitAdvice(D){const f=fitOptions(D),same=f.filter(x=>x.o===S.orient),oth
   if(oth.length)return {txt:`In ${nm(S.orient)} non ci stanno con nessun numero di file. In <b>${nm(oth[0].o)}</b> su ${fl(oth[0].r)} ci stanno tutti.`,btn:`<button class="btn sm" data-fixorient="${oth[0].o}">${ic('undo')} Monta in ${nm(oth[0].o)}</button>`};
   return {txt:`Il tetto (${f1(D.roofW)} × ${f1(D.roofL)} m) è troppo piccolo per ${D.N} pannelli${S.camino?' con il camino':''}. Torna alla fase “Il tetto” e controlla le misure della falda${S.camino?' o togli il camino se non c’è':''}.`,btn:`<button class="btn sm" data-goid="tetto">← Vai a “Il tetto”</button>`}}
 function compute(){
-  const D={},pv=PROVINCE[S.prov];
+  const D={},pv=PROVINCE[S.prov];D.TpSug=pv?REGIONI[pv.reg].p[S.prov]:null;D.Tp=isNull(S.Tp)?null:+S.Tp;
   D.zona=pv?pv.z:'Sud';D.lat=pv?pv.lat:38;D.loc=S.prov||'—';D.reg=pv?pv.reg:'';
   D.size=S.edificio==='palazzina'?'big':'small';D.zr=ZONE[D.zona][D.size];
   D.coef=isNull(S.coef)?D.zr[0]:clamp(+S.coef,D.zr[0],D.zr[1]);D.A=+S.A||0;D.Sreq=D.coef*D.A/10;
@@ -48,19 +48,19 @@ function compute(){
   D.tab9Col=TAB9_S.findIndex(v=>v>=D.insTab);if(D.tab9Col<0)D.tab9Col=TAB9_S.length-1;D.insComm=TAB9_S[D.tab9Col];D.tab9Row=TAB9_DE.indexOf(D.pipeP.de);
   D.Sext=Math.PI*(D.pipeP.de+2*D.insComm)/1000;D.Dext=D.pipeP.de+2*D.insComm;
   // antigelo: temperatura minima della zona, prima concentrazione che protegge
-  D.gtype=S.gtype||'etilico';const G=GLICOLE[D.gtype];D.Tprot=ZONA_GELO[D.zona];
+  D.gtype=S.gtype||'etilico';const G=GLICOLE[D.gtype];D.Tprot=ZONA_GELO[D.zona];D.TprotAlt=D.TpSug==null?null:D.TpSug-10;
   D.gMin=(G.pts.find(([p,t])=>t<=D.Tprot)||G.pts[G.pts.length-1])[0];D.gpct=D.gMin;
   D.Tg=(G.pts.find(([p])=>p===D.gpct))[1];D.gOk=D.Tg<=D.Tprot;D.fg=G.fm[D.gpct]||1.1;
   // pompa: stringa in serie, tubi andata e ritorno, scambiatore 500 mm c.a.
   D.Lone=isNull(S.Lone)?null:+S.Lone;D.LoneSug=Math.max(6,Math.round(((+S.piani||2)*3+2)/2)*2);D.Ltot=D.Lone==null?0:2*D.Lone;
   D.Hp1=D.P.Hp*(D.G/D.P.Gp)**2;D.Hfield=D.Hp1*D.N;D.Hcont=D.r*D.Ltot;D.Hloc=0;D.Hpipes=D.Hcont;
-  D.Hsc=500;D.Hsum=D.Hfield+D.Hcont;D.Htot=D.Hsum*D.fg+D.Hsc;
+  D.Hsc=isNull(S.Hsc)?500:+S.Hsc;D.Hsum=D.Hfield+D.Hcont;D.Htot=D.Hsum*D.fg+D.Hsc;
   // scambiatore
   D.q=400;D.Q=D.q*D.Snet;D.QkW=D.Q/860;D.tsi=50;D.tso=40;D.tbi=35;D.tbo=45;
   // vaso e valvola
-  D.VP=D.N*D.P.vol;D.Vt=D.Ltot*Math.PI*(D.pipeP.di/1000)**2/4*1000;D.Vsc=isNull(S.Vsc)?null:+S.Vsc;D.Vc=D.VP+D.Vt+(D.Vsc||0);
+  D.VP=D.N*D.P.vol;D.Vt=D.Ltot*Math.PI*(D.pipeP.di/1000)**2/4*1000;D.Vsc=isNull(S.Vsc)?null:+S.Vsc;D.VscSug=Math.round(Math.min(30,Math.max(24,24+(D.QkW-5)*0.6)));D.Vc=D.VP+D.Vt+(D.Vsc||0);
   D.e=0.07;D.k=1.1;D.Vu=(D.Vc*D.e+D.VP)*D.k;
-  D.Hst=(+S.piani||2)*3+2;D.Pst=D.Hst/10.2;D.Pi=r1(D.Pst+0.5);D.Pvs=+S.Pvs||5;D.Pf=D.Pvs-0.5;D.Vn=D.Vu*(D.Pf+1)/(D.Pf-D.Pi);D.vaso=VASI_COMM.find(v=>v>=D.Vn)||150;
+  D.HstSug=(+S.piani||2)*3+2;D.Hst=isNull(S.Hst)?D.HstSug:+S.Hst;D.Pst=D.Hst/10.2;D.Pi=r1(D.Pst+0.5);D.Pvs=+S.Pvs||5;D.Pf=D.Pvs-0.5;D.Vn=D.Vu*(D.Pf+1)/(D.Pf-D.Pi);D.vaso=VASI_COMM.find(v=>v>=D.Vn)||150;
   // serbatoio
   D.kV=+S.kV||55;D.Vcalc=D.kV*D.Snet;D.Vtank=SERBATOI_COMM.find(v=>v>=D.Vcalc-1)||2000;D.tank=S.tank||'ss';
   D.tankName={ss:'Serbatoio a semplice serpentino',ds:'Serbatoio a doppio serpentino',tit:'Serbatoio combinato tank in tank'}[D.tank];

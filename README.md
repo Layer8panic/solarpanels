@@ -13,12 +13,14 @@ Funziona anche aprendo `index.html` in locale e resta disponibile senza connessi
 - `css/app.css` stile (PC e telefono)
 - `js/data.js` tabelle tecniche (Tab. 7A, Legge 10, Tab. 9, coefficienti, glicole, province)
 - `js/calc.js` calcoli del progetto
-- `js/steps.js` le 16 fasi con i compiti passo passo
+- `js/steps.js` le fasi: verifiche rapide, scheda della fase, calcoli svolti dall'alunno (formula, dati con la fonte, conto), letture in tabella, domande di controllo, spiegazione personale
 - `js/tables.js` tabelle da toccare
 - `js/figs-*.js` disegni generati sui dati inseriti
 - `js/report.js` testo della relazione (11 punti)
 - `js/layouts.js` stili di impaginazione che cambiano tra un alunno e l'altro
 - `js/docx.js` creazione del file Word
+- `js/scheda.js` scheda di allenamento da rifare a mano, con esercizio nuovo e soluzioni
+- `js/figs-draw.js` disegno guidato su foglio a quadretti
 - `js/app.js` interfaccia e salvataggio dei progressi
 - `assets/logo.png` logo dell'istituto
 

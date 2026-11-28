@@ -3,6 +3,8 @@
 function b64bytes(b){const s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}
 async function buildReport(){
   TH=makeTheme();const D=compute(),L=makeLayout(),up=s=>String(s||'').toUpperCase().trim(),g=GLICOLE[D.gtype];
+  const mineP=id=>{const t=String((S.mine||{})[id]||'').replace(/[*_]/g,'').replace(/\s+/g,' ').trim();if(t)doc.p('**'+V('mh'+id,['Il mio ragionamento.','Osservazioni personali.','Con parole mie.','Come ho ragionato.'])+'** '+t)};
+  const photo=(k,cap,w)=>{const p=(typeof PHOTOS!=='undefined')&&PHOTOS[k];if(p&&p.url)doc.raw(b64bytes(p.url.split(',')[1]),p.w,p.h,w,cap)};
   const TITLE='PROGETTO IMPIANTO A PANNELLI SOLARI PER UN SERVIZIO COMBINATO';
   const ed=S.edificio==='palazzina'?'palazzina':'villetta unifamiliare',esp=(S.dir||'Sud').toLowerCase(),R=rngFrom(hashStr(seedStr()+'#rep'));
   const doc=new Doc('Progetto impianto a pannelli solari per un servizio combinato',L);
@@ -15,12 +17,15 @@ async function buildReport(){
   doc.pb();
   // ---------- traccia ----------
   doc.p(TITLE,{style:'TitoloSez'});
+  const cons=String(S.consegna||'').replace(/[*_]/g,'').trim();
+  if(cons){cons.split(/\n+/).map(x=>x.trim()).filter(Boolean).forEach(x=>doc.p(x))}else{
   doc.p(V('t1',[`In una ${ed} di ${f0(D.A)} m² sita nella provincia di ${D.loc} si vuole realizzare un impianto a pannelli solari per adempiere al servizio combinato idrosanitario e riscaldamento a pannelli radianti.`,
     `Si vuole realizzare un impianto a pannelli solari in una ${ed} di ${f0(D.A)} m², situata nella provincia di ${D.loc}, per il servizio combinato di acqua calda sanitaria e riscaldamento a pannelli radianti.`,
     `Oggetto del progetto è una ${ed} di ${f0(D.A)} m² nella provincia di ${D.loc}, nella quale si deve installare un impianto solare termico per il servizio combinato idrosanitario e di riscaldamento a pannelli radianti.`]));
   doc.p(V('t2',[`Si effettui il dimensionamento dell’impianto solare e la sua disposizione sul tetto della casa esposto a ${esp}. Il tetto è a falda inclinata di ${D.tilt}°.`,
     `Si richiede il dimensionamento dell’impianto e la disposizione dei pannelli sul tetto, esposto a ${esp} e a falda inclinata di ${D.tilt}°.`,
     `Occorre dimensionare l’impianto solare e disporre i pannelli sul tetto della casa, a falda inclinata di ${D.tilt}° ed esposto a ${esp}.`]));
+  }
   // ---------- 1 ----------
   doc.h1('1. CALCOLO DEL NUMERO DI PANNELLI DELL’IMPIANTO COMBINATO');
   doc.p(V('p1a',[`La prima cosa da effettuare è la scelta del pannello solare impiegato nell’impianto. La scelta è quella del pannello **${D.P.n}**, le cui caratteristiche sono riportate sulla scheda tecnica allegata al progetto.`,
@@ -40,6 +45,7 @@ async function buildReport(){
     `Poiché i pannelli sono interi, si arrotonda per eccesso a ${D.N}: la superficie captante totale è di **${f2(D.Snet)} m²**. I collettori seguono l’inclinazione della falda (${D.tilt}°), esposta a ${esp}.`]));
   doc.fig(sceneHouse(D,{cut:false,dims:true}),V('c2',['Disposizione dei pannelli sul tetto','I pannelli sulla falda esposta a '+esp,'Vista della casa con i collettori solari']),{width:14});
   // ---------- 2 ----------
+  mineP('numero');
   doc.h1('2. DIAMETRO DEI TUBI, MATERIALE DEI TUBI E ISOLAMENTO TERMICO PREVISTO');
   doc.h2(`${L.bullet} Materiale e diametro dei tubi`);
   doc.p(V('p2a',[`Come materiale del tubo scegliamo l’**acciaio non zincato**, perché oltre i **60 °C** avvengono fenomeni di **dezincatura**. Il dimensionamento delle tubazioni viene effettuato con il **metodo delle perdite di carico lineari costanti**.`,
@@ -64,16 +70,19 @@ async function buildReport(){
   doc.fig(figTab9(D),V('c5',['Tab. 9 – Superficie esterna riferita a un metro di tubo isolato','Superficie esterna del tubo isolato (Tab. 9)','Tab. 9 con il valore letto']),{width:14});
   doc.p('DISEGNO TRIDIMENSIONALE LINEA IMPIANTO SOLARE PRIMARIO COMBINATO',{style:'TitoloSez'});
   doc.fig(figTube3D(D),V('c6',['Tubo del circuito primario con la guaina isolante e sezione quotata','Linea del circuito primario: tubo, isolante e sezione','Il tubo isolato in vista tridimensionale e in sezione']),{width:16});
+  photo('line','Disegno a mano della linea del circuito primario',13);
   // ---------- 3 ----------
+  mineP('tubi');mineP('isola');
   doc.h1('3. ADDITIVI DEL FLUIDO VETTORE');
   doc.p(V('p3a',[`Come additivo del fluido vettore utilizziamo il **${g.n}** che, mescolato con acqua, consente di ottenere soluzioni che rimangono allo stato liquido anche a temperature molto basse. Il suo utilizzo, dovuto a un aumento della densità e della viscosità della soluzione rispetto all’acqua, determina una maggiorazione della perdita di pressione nel circuito.`,
     `Al fluido vettore si aggiunge **${g.n}**: la miscela con l’acqua resta liquida anche con temperature molto basse. Essendo più densa e viscosa dell’acqua, però, fa aumentare le perdite di pressione nel circuito.`,
     `Per evitare il congelamento si usa una miscela di acqua e **${g.n}**. L’antigelo protegge i pannelli d’inverno, ma aumenta densità e viscosità del fluido e quindi le perdite di carico del circuito.`]));
-  doc.p(V('p3b',[`Con una concentrazione volumetrica di ${g.n} del **${D.gpct}%** siamo protetti per una temperatura pari a **${D.Tg} °C**, valore adeguato per l’Italia ${D.zona}. Tale valore nei tubi di acciaio determina un fattore di maggiorazione delle perdite di pressione di **${f2(D.fg)}**.`,
-    `Per l’Italia ${D.zona} basta una concentrazione in volume del **${D.gpct}%**, che protegge fino a **${D.Tg} °C**; nei tubi d’acciaio questa miscela comporta un fattore di maggiorazione delle perdite di **${f2(D.fg)}**.`,
-    `Si sceglie una concentrazione del **${D.gpct}%** in volume: la miscela non gela fino a **${D.Tg} °C**, temperatura sufficiente per l’Italia ${D.zona}. Il corrispondente fattore di maggiorazione delle perdite di pressione è **${f2(D.fg)}**.`]));
+  doc.p(V('p3b',[`Con una concentrazione volumetrica di ${g.n} del **${D.gpct}%** siamo protetti per una temperatura pari a **${sg(D.Tg)} °C**, valore adeguato per l’Italia ${D.zona}. Tale valore nei tubi di acciaio determina un fattore di maggiorazione delle perdite di pressione di **${f2(D.fg)}**.`,
+    `Per l’Italia ${D.zona} basta una concentrazione in volume del **${D.gpct}%**, che protegge fino a **${sg(D.Tg)} °C**; nei tubi d’acciaio questa miscela comporta un fattore di maggiorazione delle perdite di **${f2(D.fg)}**.`,
+    `Si sceglie una concentrazione del **${D.gpct}%** in volume: la miscela non gela fino a **${sg(D.Tg)} °C**, temperatura sufficiente per l’Italia ${D.zona}. Il corrispondente fattore di maggiorazione delle perdite di pressione è **${f2(D.fg)}**.`]));
   doc.fig(figGlycol(D),V('c7',[`Temperatura di congelamento del ${g.n} e concentrazione scelta`,`Curva di congelamento della miscela con ${g.n}`,`Concentrazione del ${g.n} e temperatura di protezione`]),{width:12.5});
   // ---------- 4 ----------
+  mineP('gelo');
   doc.h1('4. DIMENSIONAMENTO DELLA POMPA DI CIRCOLAZIONE');
   doc.p(V('p4a',['La scelta della pompa di circolazione viene effettuata determinando la portata volumetrica e la prevalenza manometrica.','Per scegliere la pompa di circolazione servono due grandezze: la portata volumetrica e la prevalenza manometrica.','La pompa di circolazione si sceglie conoscendo la portata da far circolare e la prevalenza manometrica, cioè la somma delle perdite del circuito.']));
   doc.p(V('p4b',[`Dalla scheda tecnica del pannello scelto si ricava una perdita di carico **Hp = ${f0(D.P.Hp)} mm c.a.** con una portata **Gp = ${f0(D.P.Gp)} l/h**. Dal calcolo del numero di pannelli (${D.N} pannelli) deduciamo il seguente schema di stringa:`,
@@ -96,6 +105,7 @@ async function buildReport(){
     `Il circolatore dovrà quindi garantire **${f3(D.G/1000)} m³/h** (${f0(D.G)} l/h) con una prevalenza di almeno **${f2(D.Htot/1000)} m c.a.**`,
     `Dal catalogo si sceglie una pompa per impianti solari capace di **${f0(D.G)} l/h** con almeno **${f2(D.Htot/1000)} m c.a.** di prevalenza.`]));
   // ---------- 5 ----------
+  mineP('pompa');
   doc.h1('5. DIMENSIONAMENTO DELLO SCAMBIATORE DI CALORE');
   doc.p(V('p5a',['La potenza specifica di progetto è la potenza captabile e trasferibile al fluido vettore da 1 m² di pannello con insolazione massima. Per pannelli piani con copertura trasparente, come i pannelli scelti, possiamo assumere il valore q = 400 kcal/h per m²; pertanto la potenza termica dello scambiatore a piastre sarà:',
     'Per potenza specifica di progetto si intende il calore che 1 m² di pannello può captare e cedere al fluido con il sole massimo. Per i collettori piani vetrati si assume q = 400 kcal/h per m², quindi la potenza dello scambiatore a piastre risulta:',
@@ -105,6 +115,7 @@ async function buildReport(){
   doc.table([['Circuito','Temperatura di entrata','Temperatura di uscita'],['Circuito solare','50 °C','40 °C'],['Circuito serbatoio','35 °C','45 °C']],{widths:[2,1.4,1.4],w:0.8});
   doc.fig(figHX(D),V('c9',['Scambiatore di calore a piastre: circuito solare e circuito serbatoio','I due circuiti nello scambiatore a piastre','Scambiatore a piastre in controcorrente']),{width:13});
   // ---------- 6 ----------
+  mineP('scamb');
   doc.h1('6. DIMENSIONAMENTO DEL VASO DI ESPANSIONE ASSUMENDO CON CRITERIO I PARAMETRI DI PROGETTAZIONE');
   doc.p(V('p6a',['Il volume commerciale del vaso di espansione si determina con la seguente formula:','Per il vaso di espansione si usa la formula:','Il volume nominale del vaso di espansione si calcola con la relazione:']));doc.cp('Vn = Vu × (Pf + 1) / (Pf − Pi)');
   doc.bul(['**Vn** è il valore commerciale in litri del vaso di espansione;','**Pi** è la pressione di riempimento dell’impianto in bar: pressione statica + 0,5 bar;','**Pf** è la pressione finale in bar: pressione di apertura della valvola di sicurezza − 0,5 bar.']);
@@ -125,14 +136,17 @@ async function buildReport(){
     `Si installa una valvola di sicurezza con pressione di apertura di **${f0(D.Pvs)} bar**, collegata a una tanica di raccolta del fluido antigelo: lo scarico nella rete fognaria è vietato.`]));
   doc.fig(figValve(D),V('c10',['Valvola di sicurezza con tanica di raccolta della miscela antigelo','Valvola di sicurezza e scarico in tanica','Scarico della valvola di sicurezza nella tanica di raccolta']),{width:10.5});
   // ---------- 8 ----------
+  mineP('vaso');
   doc.h1('8. DIMENSIONAMENTO DEL SERBATOIO DI ACCUMULO');
   doc.p(V('p8a',['Il volume del serbatoio di accumulo si determina con la seguente formula:','Per il serbatoio di accumulo si usa la regola:','Il volume dell’accumulo si ricava dalla formula:']));doc.cp('V = (50 ÷ 60) × S');doc.p(V('p8b',['dove V è il volume in litri e S è la superficie netta dei pannelli in m².','con V in litri e S superficie netta dei pannelli in m².','in cui S è la superficie netta dei collettori (m²) e V risulta in litri.']));
   doc.cp(`V = ${D.kV} l/m² × ${f2(D.Snet)} m² = ${f0(D.Vcalc)} l`);
   doc.p(V('p8c',[`Si sceglie un ${D.tankName.toLowerCase()} commerciale da **${D.Vtank} l** (${fmt(D.Vtank/1000,2)} m³).`,`Si adotta un ${D.tankName.toLowerCase()} da **${D.Vtank} l**, la prima taglia commerciale sufficiente.`,`Dal catalogo si sceglie un ${D.tankName.toLowerCase()} da **${D.Vtank} l** (${fmt(D.Vtank/1000,2)} m³).`]));
   doc.fig(figTank3(D),D.tankName,{width:9.5});
   // ---------- 9 ----------
+  mineP('serb');
   doc.h1('9. SCHEMA DELLA CENTRALE TERMICA DELL’IMPIANTO SOLARE E RELATIVA REGOLAZIONE');
   doc.fig(figCentraleSol(D,{on:true}),V('c11',['Centrale termica dell’impianto solare a circolazione forzata','Schema della centrale termica del circuito solare','Circuito solare a circolazione forzata e suoi componenti']),{width:15});
+  photo('cent','Schema della centrale disegnato a mano',13);
   doc.p(V('p9a',['La regolazione del circuito solare viene effettuata mediante l’impiego di un **termoregolatore differenziale**. Tale strumento è costituito da un regolatore che consente di impostare la differenza di temperatura ΔT voluta e da **due sonde** che rilevano la temperatura dei pannelli e del serbatoio di accumulo.',
     'Il circuito solare è comandato da un **termoregolatore differenziale**: sul regolatore si imposta la differenza di temperatura ΔT desiderata, mentre **due sonde** misurano la temperatura dei pannelli e quella del serbatoio.',
     'Per la regolazione si usa un **termoregolatore differenziale**, formato da un regolatore in cui si imposta il ΔT e da **due sonde**, una sui pannelli e una nel serbatoio di accumulo.']));
@@ -140,6 +154,7 @@ async function buildReport(){
     `Quando la temperatura dei pannelli supera quella del serbatoio di più di **${D.dton} °C** (taratura scelta tra 5 e 8 °C) la pompa del circuito solare si accende; altrimenti rimane spenta.`,
     `Il ΔT di taratura è fissato a **${D.dton} °C** (campo usuale 5 ÷ 8 °C): se la differenza misurata dalle sonde è maggiore, la pompa parte; se è minore, resta ferma.`]));
   // ---------- 10 ----------
+  mineP('schemi');
   doc.h1('10. SCHEMA DELLA CENTRALE TERMICA DELL’IMPIANTO COMBINATO E LA SUA REGOLAZIONE');
   doc.fig(figCentraleComb(D,{T1:Math.round(50+R()*10),T2:Math.round(27+R()*6)}),V('c12',['Centrale termica dell’impianto combinato','Schema della centrale termica combinata','Impianto combinato: accumuli, scambiatore e caldaia']),{width:15.5});
   doc.num([
