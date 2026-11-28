@@ -12,14 +12,18 @@ const STEPS=[
  need:['nome','cognome'],
  figs:[{n:'L’impianto da progettare',f:D=>figImpianto(D,{mini:true})}]},
 
+{id:'consegna',grp:'Dati dell’esercizio',t:'La consegna',
+ tutor:D=>({msg:'La relazione si apre con la <b>consegna</b>, cioè il testo dell’esercizio dato dal docente. Se ce l’hai, trascrivila. Se non ce l’hai, scrivi tu una breve <b>presentazione del progetto</b>: ti guido frase per frase.',
+  dove:'Il testo dell’esercizio che ti ha dato il docente, sul quaderno, sul libro o su Classroom.',perche:'Chi legge la relazione deve capire subito che cosa si progetta e con quali dati.'}),
+ form:D=>consHTML(D),need:['consegna']},
+
 {id:'casa',grp:'Dati dell’esercizio',t:'L’edificio e la località',
- tutor:D=>({msg:'La relazione si apre con la <b>consegna</b>, cioè il testo dell’esercizio dato dal docente. Se ce l’hai, trascrivila. Se non ce l’hai, scrivi tu una breve <b>presentazione del progetto</b>: ti guido frase per frase. Poi inserisci <b>superficie abitata</b>, <b>tipo di edificio</b>, <b>piani</b> e <b>provincia</b>.',
+ tutor:D=>({msg:'Inserisci <b>superficie abitata</b>, <b>tipo di edificio</b>, <b>piani</b> e <b>provincia</b>: sono scritti nella consegna.',
   dove:'Tutti questi dati sono scritti nella consegna. Esempio di consegna: “Villetta unifamiliare di 180 m² in provincia di Agrigento, tetto a falda inclinata di 35° esposto a sud”.',
   perche:`Dalla provincia si ricava la <b>zona climatica</b> (Italia Nord, Centro o Sud): più il clima è soleggiato, meno superficie di pannelli serve.${S.prov?` ${xesc(S.prov)} → <b>Italia ${D.zona}</b>.`:''}`}),
- form:D=>`${consHTML(D)}
-  <div class="g2"><div>${numf('A','Superficie abitata','m²',20,5000,1,'area dei pavimenti della casa, in metri quadrati: è scritta nella consegna')}${sel('edificio','Tipo di edificio',[['villetta','Villetta unifamiliare'],['palazzina','Palazzina (impianto medio-grande)']])}<div class="sug">una villetta ha un impianto “di piccole dimensioni”, una palazzina “medio-grande”</div>${numf('piani','Piani dell’edificio','',1,6,1,'servono a stimare la lunghezza dei tubi e l’altezza dell’impianto')}</div>
+ form:D=>`<div class="g2"><div>${numf('A','Superficie abitata','m²',20,5000,1,'area dei pavimenti della casa, in metri quadrati: è scritta nella consegna')}${sel('edificio','Tipo di edificio',[['villetta','Villetta unifamiliare'],['palazzina','Palazzina (impianto medio-grande)']])}<div class="sug">una villetta ha un impianto “di piccole dimensioni”, una palazzina “medio-grande”</div>${numf('piani','Piani dell’edificio','',1,6,1,'servono a stimare la lunghezza dei tubi e l’altezza dell’impianto')}</div>
   <div><div class="ctrl"><label>Provincia</label><select data-k="prov" class="${isNull(S.prov)?'miss':''}"><option value="">Scegli…</option>${provOpts()}</select><div class="sug">la località in cui si trova l’edificio</div></div>${S.prov?`<div class="note">Zona climatica: <b>Italia ${D.zona}</b> (${xesc(D.reg)})</div>`:''}</div></div>`,
- need:['consegna','A','prov'],
+ need:['A','prov'],
  gives:D=>[['Superficie',f0(D.A)+' m²'],['Zona',`Italia ${D.zona}`]],
  figs:[{n:'Le tre zone d’Italia',f:D=>figLat(D)}]},
 
@@ -31,7 +35,7 @@ const STEPS=[
  gives:D=>[['Esposizione',S.dir],['Inclinazione',D.tilt+'°']],
  figs:[{n:'L’edificio in 3D',f:D=>sceneHouse(D,{cut:false,dims:true,L:true})},{n:'Il sole sulla falda',f:D=>figSun3(D,true)}]},
 
-{id:'pannello',grp:'Dati di progetto',t:'Il pannello',
+{id:'pannello',grp:'Dati dell’esercizio',t:'Il pannello',
  tutor:D=>({msg:'Scegli il pannello. Dalla scheda tecnica servono <b>quattro dati</b>, evidenziati qui sotto.',
   dove:'Scheda tecnica del pannello: superficie, litri di liquido contenuti, perdita di carico alla portata di prova, dimensioni.',
   perche:'La superficie serve per il numero di pannelli, i litri per il vaso di espansione, la perdita di carico per la pompa.'}),
@@ -237,14 +241,14 @@ const STEPS=[
 ];
 const GROUPS=[...new Set(STEPS.map(s=>s.grp))];
 const NEED_NAMES={consegna:'la consegna o la presentazione del progetto',piani:'I piani',Hst:'L’altezza dell’impianto',Hsc:'La perdita dello scambiatore',nome:'il nome',cognome:'il cognome',A:'la superficie abitata',prov:'la provincia',tilt:'l’inclinazione della falda',Lone:'la distanza tra pannelli e centrale termica',Vsc:'i litri dello scambiatore'};
-const NEED_STEP={consegna:'casa',nome:'copertina',cognome:'copertina',A:'casa',prov:'casa',tilt:'tetto',Lone:'tubi',Vsc:'vaso'};
+const NEED_STEP={consegna:'consegna',nome:'copertina',cognome:'copertina',A:'casa',prov:'casa',tilt:'tetto',Lone:'tubi',Vsc:'vaso'};
 
 // ===================== VERIFICHE RAPIDE: all'inizio di ogni fase =====================
 const LAMPO={
  casa:[['Perché serve sapere in quale zona d’Italia si trova l’edificio?',['Per sapere quanto sole c’è e quindi quanti pannelli servono','Per scegliere il colore dei pannelli','Per sapere quanti piani ha l’edificio'],'La zona cambia il coefficiente della tabella: più sole, meno pannelli.'],
   ['Da dove si prendono superficie abitata e provincia?',['Dalla consegna dell’esercizio','Dalla scheda tecnica del pannello','Dalla Tab. 7A'],'Sono i dati di partenza scritti nella consegna.']],
  tetto:[['Qual è l’esposizione più favorevole per i pannelli in Italia?',['Sud','Nord','È indifferente'],'Nel nostro emisfero il sole a mezzogiorno è a Sud.']],
- pannello:[['Quale di questi dati NON si legge sulla scheda tecnica del pannello?',['La superficie abitata','La superficie del pannello','I litri di liquido contenuti'],'La superficie abitata è un dato di progetto.']],
+ pannello:[['Quale di questi dati NON si legge sulla scheda tecnica del pannello?',['La superficie abitata','La superficie del pannello','I litri di liquido contenuti'],'La superficie abitata è scritta nella consegna, non sulla scheda del pannello.']],
  numero:[['Quale grandezza si determina in questa fase?',['Il numero di pannelli','I litri d’acqua necessari','Il diametro dei tubi'],'Prima la superficie di pannelli necessaria, poi il numero di pannelli.'],
   ['Quale tabella serve?',['La tabella dei coefficienti per impianti combinati','La Tab. 7A dei tubi','La tabella del glicole'],'Il coefficiente indica i m² di pannello ogni 10 m² abitati.']],
  tubi:[['Per scegliere il tubo nella Tab. 7A quale valore si cerca?',['La portata G','Il numero di pannelli','La temperatura di progetto'],'Nelle celle della Tab. 7A ci sono le portate.'],
@@ -349,7 +353,7 @@ const AVVIO={
 for(const st of STEPS)if(AVVIO[st.id]&&st.mine)st.mine.avvio=AVVIO[st.id];
 
 // ===================== CONSEGNA O PRESENTAZIONE DEL PROGETTO =====================
-const PRES_ASK=[['Che edificio è e quanto è grande?',(t,D)=>/villett|palazzin|casa|edifici|abitazion/i.test(t)&&nb(t,D.A)],['Dove si trova (provincia)?',(t,D)=>!!S.prov&&t.toLowerCase().includes(String(S.prov).toLowerCase())],['Che impianto si deve progettare?',t=>/pannell|solar|collettor/i.test(t)],['Per quali servizi (acqua calda sanitaria e riscaldamento)?',t=>/acqua calda|sanitari|idrosanitar|ACS/i.test(t)&&/riscald/i.test(t)],['Cosa si deve fare (dimensionare l’impianto)?',t=>/dimension|progett|calcol/i.test(t)]];
+const PRES_ASK=[['Che edificio è e quanto è grande?',(t,D)=>/villett|palazzin|casa|edifici|abitazion/i.test(t)&&(D.A?nb(t,D.A):/\d/.test(t))],['Dove si trova (provincia)?',(t,D)=>S.prov?t.toLowerCase().includes(String(S.prov).toLowerCase()):/provincia|comune|città|\b(a|in|di) [A-ZÀ-Ú][a-zà-ú]{3,}/.test(t)],['Che impianto si deve progettare?',t=>/pannell|solar|collettor/i.test(t)],['Per quali servizi (acqua calda sanitaria e riscaldamento)?',t=>/acqua calda|sanitari|idrosanitar|ACS/i.test(t)&&/riscald/i.test(t)],['Cosa si deve fare (dimensionare l’impianto)?',t=>/dimension|progett|calcol/i.test(t)]];
 const PRES_AVVIO=['Il progetto riguarda una ___ di ___ m² nella provincia di ___.','Si deve realizzare un impianto a pannelli solari per un servizio combinato: acqua calda sanitaria e riscaldamento a ___.','Occorre dimensionare l’impianto e disporre i pannelli sul tetto, che è a falda inclinata di ___° ed esposto a ___.'];
 function consErr(){const m=S.consMode,t=String(S.consegna||'').trim();if(!m)return 'Indica se hai la consegna del docente oppure se scrivi tu la presentazione.';if(!t)return m==='ho'?'Trascrivi la consegna: aprirà la relazione.':'Scrivi la presentazione: aprirà la relazione.';return ''}
 function consTip(){const m=S.consMode,t=String(S.consegna||'').trim(),w=words(t);

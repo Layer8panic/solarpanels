@@ -74,6 +74,7 @@ function mineErr(st){if(!st.mine)return '';const t=String(S.mine[st.id]||'').tri
   const miss=(st.mine.ask||[]).filter(([q,f])=>!safe(()=>f(t,D),false));if(miss.length)return 'Nel testo manca la risposta a: '+miss[0][0];return ''}
 function ownMissing(st){return (st.need||[]).filter(k=>NEED_STEP[k]===st.id&&fieldBad(k)&&!(k==='tilt'&&S.roof==='piano'))}
 function otherMissing(st){return (st.need||[]).filter(k=>NEED_STEP[k]!==st.id&&fieldBad(k)&&!(k==='tilt'&&S.roof==='piano'))}
+function scr(st){if(!st.form||!st.tasks)return st.tasks?'tasks':'form';S.fdone=S.fdone||{};if(ownMissing(st).length||stepBad(st).length||(st.id==='pannello'&&cpBad()))return 'form';if(S.fedit===st.id)return 'form';return S.fdone[st.id]||st.tasks.some(t=>(S.tk[t.id]||{}).done)?'tasks':'form'}
 function stepBlock(st){return st.block&&!otherMissing(st).length?safe(()=>st.block(D),''):''}
 const BADSTEP={A:'casa',piani:'casa',Tp:'casa',tilt:'tetto',Lone:'tubi',Hsc:'pompa',Hst:'vaso',Vsc:'vaso'};
 function stepBad(st){return Object.keys(S.bad).filter(k=>BADSTEP[k]===st.id)}
@@ -95,11 +96,14 @@ function render(){
   const st=STEPS[S.step];if(!ownMissing(st).length&&!stepBad(st).length)S.seen[st.id]=1;
   $('#varN').textContent=(S.variant||0)+1;$('#sub').textContent=`Fase ${S.step+1} di ${STEPS.length} · ${st.t}`;
   const om=otherMissing(st),g=safe(()=>st.tutor(D),{msg:'',dove:'',perche:''});
-  let html=`<div class="step"><div class="shead"><div><span class="k">${st.grp} · fase ${S.step+1} di ${STEPS.length}</span><h2>${st.t}</h2></div></div>${tutorHTML(g)}`;
+  const hasFig=!!(st.figs&&!om.length&&!st.report);
+  let html=`<div class="step ${hasFig?'hasfig':'nofig'} ${st.tasks?'':'figfirst'}"><div class="lcol"><div class="shead"><div><span class="k">${st.grp} · fase ${S.step+1} di ${STEPS.length}</span><h2>${st.t}</h2></div><button class="btn sm ghost infob" data-info="1">${ic('bulb')} Guida</button></div><div class="tstrip" id="tstrip" aria-live="polite"></div><div class="lscroll" id="lscroll">`;
   if(om.length)html+=`<div class="card"><p style="margin-top:0">Per questa fase mi servono ancora: <b>${om.map(k=>NEED_NAMES[k]).join(', ')}</b>.</p><button class="btn" data-goid="${NEED_STEP[om[0]]}">Vai a inserirli</button></div>`;
   else if(st.report)html+=reportUI();
-  else html+=`<div class="work ${st.tasks?'':'figfirst'}"><div><div id="usesBox"></div>${st.form?`<div class="card" id="formBox">${st.form(D)}</div>`:''}<div id="dyn"></div></div>${st.figs?`<div class="figcard" id="figc"></div>`:''}</div>`;
-  html+=`<div class="navb"><button class="btn ghost" data-nav="-1" ${S.step?'':'disabled'}>← Indietro</button>${S.step<STEPS.length-1?`<button class="btn" id="nextBtn" data-nav="1">Avanti →</button>`:''}</div></div>`;
+  else html+=`<div id="usesBox"></div>${st.form&&scr(st)==='form'?`<div class="card" id="formBox">${st.form(D)}</div>`:''}<div id="dyn"></div>`;
+  html+=`</div><div class="navb"><button class="btn ghost" data-nav="-1" ${S.step?'':'disabled'}>← Indietro</button>${S.step<STEPS.length-1?`<button class="btn" id="nextBtn" data-nav="1">Avanti →</button>`:''}</div></div>`;
+  if(hasFig)html+=`<div class="rcol"><button class="btn sm ghost figx" data-figclose="1">✕ Chiudi la figura</button><div class="figcard" id="figc"></div></div>`;
+  html+='</div>';document.body.classList.remove('figopen');
   $('#main').innerHTML=html;
   $('#mnav').innerHTML=`<button class="btn ghost" data-nav="-1" ${S.step?'':'disabled'}>←</button><span class="ct">${S.step+1} / ${STEPS.length}</span>${S.step<STEPS.length-1?`<button class="btn" id="nextBtnM" data-nav="1">Avanti →</button>`:`<button class="btn sun" id="docBtn2">${ic('download')} Word</button>`}`;
   _wasDone=stepDone(st);glossify($('#main'));
@@ -120,22 +124,24 @@ function refreshDyn(){
   let h='';const om=ownMissing(st),blk=stepBlock(st);
   if(st.id==='pannello'&&cpBad())h+=`<div class="note red">Alcuni dati del pannello non sono validi: correggi i campi in rosso.</div>`;
   if(blk)h+=`<div class="note red"><b>Attenzione.</b> ${blk}</div>`;
-  if(st.scheda)h+=testaHTML(st);
-  if(st.alt)h+=`<details class="altr card"><summary>${ic('bulb')} Altre possibilità</summary><p class="hint" style="margin:8px 0 4px">In classe si usa il metodo del percorso. Queste sono le alternative che è bene conoscere:</p><ul>${st.alt.map(x=>`<li>${x}</li>`).join('')}</ul></details>`;
-  if(st.tasks){const cur=st.tasks.findIndex(t=>!taskOk(t)),nd=st.tasks.filter(taskOk).length;
-    h+=`<div class="card"><div class="taskhead"><h4>Passo dopo passo <span class="cnt">${nd}/${st.tasks.length}</span></h4><label class="chk sm"><input type="checkbox" id="fastChk" ${S.fast?'checked':''}> animazioni veloci</label></div><div class="tbar"><i style="width:${nd/st.tasks.length*100}%"></i></div>`;
+
+  const sc=scr(st);
+  if(st.tasks&&st.form&&sc==='form'){const ok=!ownMissing(st).length&&!stepBad(st).length&&!(st.id==='pannello'&&cpBad());
+    h+=`<div class="contb">${ok?`<button class="btn" data-fgo="1">Continua: ${st.tasks.length} ${st.tasks.length>1?'passi':'passo'} di ragionamento →</button>`:`<span class="hint">Compila i campi qui sopra per continuare.</span>`}</div>`}
+  else if(st.tasks&&st.form)h+=`<div class="fsum">${ic('check')} Dati di questa fase inseriti <button class="btn sm ghost" data-fedit="1">${ic('pencil')} Modifica</button></div>`;
+  if(st.tasks&&sc==='tasks'){const cur=st.tasks.findIndex(t=>!taskOk(t)),nd=st.tasks.filter(taskOk).length;
+    h+=`<div class="card tasks"><div class="pdots" aria-label="Passi completati: ${nd} di ${st.tasks.length}">${st.tasks.map((x,j)=>`<i class="${taskOk(x)?'ok':j===cur?'on':''}"></i>`).join('')}<span>${cur<0?'Tutti i passi completati':`Passo ${cur+1} di ${st.tasks.length}`}</span></div>`;
     const doneL=[],nextL=[];let curH='';
     st.tasks.forEach((t,i)=>{if(i<cur||cur<0)doneL.push(doneTask(t));
       else if(i===cur)curH=om.length?`<div class="task next">Prima completa i dati qui sopra: ${om.map(k=>NEED_NAMES[k]).join(', ')}.</div>`:blk||stepBad(st).length?`<div class="task next">Correggi il problema segnalato e poi riprendiamo da qui.</div>`:curTask(t,i,st.tasks.length);
       else nextL.push({num:'un calcolo',cell:'una tabella',read:'una tabella',list:'una misura in commercio',pick:t.lampo?'una verifica rapida':'una domanda',prova:'una prova con numeri nuovi'}[t.kind])});
-    if(doneL.length>1)h+=`<details class="donegrp" ${S.doneOpen?'open':''}><summary>${ic('check')} ${doneL.length-1} ${doneL.length-1>1?'passi completati':'passo completato'} · tocca per rivederli</summary>${doneL.slice(0,-1).join('')}</details>`;
-    if(doneL.length)h+=doneL[doneL.length-1];h+=curH;
-    if(nextL.length)h+=`<div class="task next">Dopo questo passo: ${nextL.length} ${nextL.length>1?'passi':'passo'} (${[...new Set(nextL)].join(', ')})</div>`;
+    if(doneL.length)h+=`<details class="donegrp" ${S.doneOpen?'open':''}><summary>${ic('check')} ${doneL.length} ${doneL.length>1?'passi fatti':'passo fatto'} · rivedi</summary>${doneL.join('')}</details>`;
+    h+=curH;
     h+='</div>';
     if(tasksDone(st)&&st.mine&&!blk)h+=mineHTML(st);
     if(tasksDone(st)&&st.extra&&!blk)h+=provaHTML(st.extra)}
   const gv=st.gives&&!blk&&!om.length?safe(()=>st.gives(D),null):null;
-  if(gv&&stepDone(st))h+=`<div class="result"><h4>✔ Risultato di questa fase</h4><div class="rg">${gv.map(([a,b])=>`<div><small>${a}</small><b>${b}</b></div>`).join('')}</div></div>`;
+  if(gv&&stepDone(st))h+=`<div class="result"><h4>${ic('check')} Risultato</h4><div class="rg">${gv.map(([a,b])=>`<div><small>${a}</small><b>${b}</b></div>`).join('')}</div></div>`;
   const ae=document.activeElement,aeSel=ae&&ae.dataset&&(ae.dataset.slot?`[data-slot="${ae.dataset.slot}"]`:ae.dataset.res?`[data-res="${ae.dataset.res}"]`:ae.dataset.mine?'[data-mine]':null);
   $('#dyn').innerHTML=h;glossify($('#dyn'));if(aeSel){const e=document.querySelector(aeSel);if(e)e.focus({preventScroll:true})}
   const ct=document.querySelector('#dyn .task.cur'),ck=ct?ct.id+':'+(S.tk[ct.id.slice(4)]||{}).stg:'mine';if(ct&&ck!==_lastCur&&!RM){ct.classList.add('enter');const dn=[...document.querySelectorAll('#dyn .task.done')];if(_lastCur&&dn.length)dn[dn.length-1].classList.add('justdone')}_lastCur=ck;
@@ -173,15 +179,15 @@ function curTask(t,i,n){const s=tkS(t.id);let body='';const miss=s.miss||0;
     if(stg===1){body+=`<p class="sq">Metti i numeri al posto delle lettere. Sotto trovi dove prenderli. Puoi anche toccare un numero già trovato: va nella casella selezionata.</p>${t.memo?`<div class="memo">${ic('bulb')} Per ricordare la formula: ${t.memo}</div>`:''}<div class="slotf">${symHTML(t,'in')}</div>
       <div class="srcs">${slotKeys(t).map(k=>{const v=t.slots(D)[k],ok=s.sok&&s.sok[k];return `<div class="src ${ok===true?'ok':ok===false?'err':''}"><i class="sv">${k}</i> <b>${v[2]}</b>: <span>${srcText(v[3])}.</span>${ok===false&&(s.sm&&s.sm[k]||0)>=2?` <b class="reveal">→ è ${fmt(v[0],v[1])}</b>`:''}</div>`}).join('')}</div>
       ${numsHTML(t)}<div class="tact"><button class="btn" data-chkslots="${t.id}">Controlla i numeri</button></div>`;if(s.smsg)body+=`<div class="fb no">${s.smsg}</div>`}
-    if(stg===2){body+=`<div class="board static"><div class="l1">${symHTML(t,'val').replace(/<b class="vv">([^<]*)<\/b>/g,'<button type="button" class="vv cnum" data-cnum="$1" title="Metti nella calcolatrice">$1</button>')}</div></div><div class="calcrow"><div><p class="sq">Fai il conto con la calcolatrice. Puoi toccare i numeri della formula per inserirli. Poi premi “Metti nel risultato” oppure scrivilo tu.</p>
+    if(stg===2){body+=`<div class="board static"><div class="l1">${symHTML(t,'val')}</div></div><p class="sq">Fai il conto e scrivi il risultato.</p>
       <div class="resrow"><input class="resin ${s.rmsg?'err':''}" data-res="${t.id}" inputmode="decimal" autocomplete="off" maxlength="14" value="${xesc(s.rv||'')}" placeholder="risultato"><span class="u">${t.unit}</span><button class="btn" data-chkres="${t.id}">Controlla</button></div>
-      ${s.rmsg?`<div class="fb no">${s.rmsg}</div>`:''}${(s.tries||0)>=3?`<div class="tact"><button class="btn sm ghost" data-showcalc="${t.id}">${ic('eye')} Mostrami il conto svolto</button></div>`:''}</div>${calcHTML()}</div>`}
+      ${s.rmsg?`<div class="fb no">${s.rmsg}</div>`:''}${(s.tries||0)>=3?`<div class="tact"><button class="btn sm ghost" data-showcalc="${t.id}">${ic('eye')} Mostrami il conto svolto</button></div>`:''}`}
     if(stg===3)body+=`<div class="board" id="bd-${t.id}"></div>`}
   if(t.kind==='cell'||t.kind==='read')body=`<div class="tblwrap" id="tb-${t.id}" data-tclick="${t.id}">${tblFor(t)}</div><div class="narr ${s.msg?'no':''}" id="nr-${t.id}">${s.msg||'👆 Tocca tu la cella giusta nella tabella.'}</div><div class="tact">${showBtn('Mostrami come si fa')}</div>`;
   if(t.kind==='list')body=`<div class="chips" id="ls-${t.id}">${t.list(D).map(v=>`<button class="chipv" data-chip="${t.id}" data-v="${v}">${fmt(v,0)} ${t.unit||''}</button>`).join('')}</div><div class="narr ${s.msg?'no':''}" id="nr-${t.id}">${s.msg||`Valore da raggiungere: <b>${fmt(t.thr(D),1)} ${t.unit||''}</b>. Tocca la misura giusta.`}</div><div class="tact">${showBtn('Mostrami')}</div>`;
-  if(t.kind==='prova'){const P=t.data(D),tr=s.tries||0;body=`<div class="calcrow"><div><div class="pdata">${P.out.map(([k,nm,n,dec])=>`<button type="button" class="cnum" data-cnum="${fmt(n,dec)}" title="Metti nella calcolatrice"><i class="sv">${k}</i> = <b>${fmt(n,dec)}</b><small>${nm}</small></button>`).join('')}</div>
+  if(t.kind==='prova'){const P=t.data(D),tr=s.tries||0;body=`<div class="pdata">${P.out.map(([k,nm,n,dec])=>`<span><i class="sv">${k}</i> = <b>${fmt(n,dec)}</b><small>${nm}</small></span>`).join('')}</div>
     <div class="resrow"><input class="resin ${s.rmsg?'err':''}" data-pres="${t.id}" inputmode="decimal" autocomplete="off" maxlength="14" value="${xesc(s.rv||'')}" placeholder="risultato"><span class="u">${t.unit}</span><button class="btn" data-chkprova="${t.id}">Controlla</button></div>
-    ${s.rmsg?`<div class="fb no">${s.rmsg}</div>`:''}${tr>=2?`<div class="fb help">Formula: <span class="mono">${symPlain(symOf(t.base))}</span></div>`:''}${tr>=4?`<div class="tact"><button class="btn sm ghost" data-psol="${t.id}">${ic('eye')} Mostrami la soluzione</button></div>`:''}</div>${calcHTML()}</div>`}
+    ${s.rmsg?`<div class="fb no">${s.rmsg}</div>`:''}${tr>=2?`<div class="fb help">Formula: <span class="mono">${symPlain(symOf(t.base))}</span></div>`:''}${tr>=4?`<div class="tact"><button class="btn sm ghost" data-psol="${t.id}">${ic('eye')} Mostrami la soluzione</button></div>`:''}`}
   if(t.kind==='pick'){const OP=t.correct?shuf(t.opts(D),t.id):t.opts(D);body=`<div class="opts ${t.lampo?'lampo':''}">${OP.map(([v,l,sm])=>`<button class="opt ${String(s.v)===String(v)?'sel':''}" data-topt="${t.id}" data-val="${xesc(v)}">${l}${sm?`<small>${sm}</small>`:''}</button>`).join('')}</div>`;
     if(s.v!=null&&!taskOk(t))body+=`<div class="fb no">${t.bad?t.bad(D):'Non è questa: riprova.'}</div>`;
     if(s.help&&t.help)body+=`<div class="fb help">${ic('bulb')} ${t.help(D)}</div>`;
@@ -189,19 +195,13 @@ function curTask(t,i,n){const s=tkS(t.id);let body='';const miss=s.miss||0;
   return `<div class="task cur ${t.lampo?'lampo':''}" id="cur-${t.id}"><span class="tn">Passo ${i+1} di ${n}</span><div class="tq">${t.q(D)}</div>${body}</div>`}
 function provaHTML(t){const s=S.tk[t.id]||{},open=S.provaOpen||(s.tries&&!s.done);
   return `<details class="card provad" ${open?'open':''}><summary>${ic('shuffle')} Allenamento facoltativo: la stessa formula con altri numeri${s.done?' <span class="okb">fatto</span>':''}</summary><p class="hint" style="margin:8px 0">Non serve per andare avanti: il tuo esercizio continua con “Avanti”. Fallo se vuoi esercitarti per la verifica.</p>${s.done?doneTask(t):curTask(t,0,1).replace(/<span class="tn">[^<]*<\/span>/,'')}</details>`}
-let CALC='',CALCR='';
-function calcHTML(){const K=[['C','c'],['⌫','b'],['(','('],[')',')'],['7'],['8'],['9'],['÷'],['4'],['5'],['6'],['×'],['1'],['2'],['3'],['−'],['0'],[','],['x²','²'],['+']];
-  return `<div class="calc" aria-label="Calcolatrice"><div class="chd">${ic('pencil')} Calcolatrice</div><input class="cdisp" data-calc="1" inputmode="decimal" autocomplete="off" value="${xesc(CALC)}" placeholder="0" aria-label="Espressione da calcolare"><div class="cres" id="cres">${CALCR}</div>
-  <div class="ckeys">${K.map(([l,v])=>`<button type="button" class="ck ${/[÷×−+]/.test(l)?'op':''} ${v==='c'||v==='b'?'fn':''}" data-ck="${xesc(v??l)}">${l}</button>`).join('')}<button type="button" class="ck eq" data-ck="=">=</button><button type="button" class="ck use" data-ck="use">Metti nel risultato</button></div></div>`}
-function calcEval(e){const x=String(e).replace(/×/g,'*').replace(/÷/g,'/').replace(/[−–]/g,'-').replace(/:/g,'/').replace(/\s/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(/,/g,'.').replace(/²/g,'**2').replace(/\^/g,'**');
-  if(!x||!/^[\d.+\-*/()]+$/.test(x))return NaN;try{const v=Function('return ('+x+')')();return typeof v==='number'&&isFinite(v)?v:NaN}catch(er){return NaN}}
-const cfmt=v=>String(+v.toFixed(4)).replace('.',',');
-function calcKey(k){const d=document.querySelector('.cdisp');if(d)CALC=d.value;
-  if(k==='c'){CALC='';CALCR=''}else if(k==='b')CALC=CALC.slice(0,-1);
-  else if(k==='='){const v=calcEval(CALC);if(isNaN(v))CALCR='<span class="no">Espressione non valida: controlla parentesi e segni.</span>';else{CALCR=`${xesc(CALC)} = <b>${cfmt(v)}</b>`;CALC=cfmt(v)}}
-  else if(k==='use'){let v=calcEval(CALC);if(isNaN(v)){CALCR='<span class="no">Prima fai il conto e premi =.</span>'}else{const r=document.querySelector('.task.cur .resin');if(r){r.value=cfmt(v);r.dispatchEvent(new Event('input',{bubbles:true}));r.focus();r.classList.add('filled');setTimeout(()=>r.classList.remove('filled'),500)}}}
-  else CALC+=k;
-  if(d){d.value=CALC;const c=$('#cres');if(c)c.innerHTML=CALCR;if(k!=='use')d.focus({preventScroll:true})}}
+function guideHTML(st){const g=safe(()=>st.tutor(D),{msg:'',dove:'',perche:''});
+  return `<div class="phhead"><b>Guida: ${st.t}</b><button class="tbtn" data-infoclose="1" aria-label="Chiudi">✕</button></div><div class="gbody">
+  ${g.msg?`<p class="gmsg">${g.msg}</p>`:''}${g.dove?`<div class="tip dove"><b>Dove lo trovi</b>${g.dove}</div>`:''}${g.perche?`<div class="tip rag"><b>Perché</b>${g.perche}</div>`:''}
+  ${st.scheda?testaHTML(st).replace('<details class="testa card"','<details class="testa card" open'):''}
+  ${st.alt?`<details class="altr card"><summary>Altre possibilità</summary><p class="hint" style="margin:8px 0 4px">In classe si usa il metodo del percorso. Queste sono le alternative che è bene conoscere:</p><ul>${st.alt.map(x=>`<li>${x}</li>`).join('')}</ul></details>`:''}
+  <label class="chk sm"><input type="checkbox" id="fastChk" ${S.fast?'checked':''}> Animazioni veloci</label></div>`}
+function openGuide(){const el=$('#infod');if(!el)return;el.innerHTML=guideHTML(STEPS[S.step]);glossify(el);document.body.classList.add('infoopen')}
 function testaHTML(st){const c=st.scheda,open=S.testaOpen??true,pr=c.proc?safe(()=>c.proc(D),[]):(st.paper?safe(()=>st.paper(D),[]):[]);
   return `<details class="testa card" ${open?'open':''}><summary>Scheda della fase</summary><div class="sch"><div><b>Obiettivo</b><p>${c.ob}</p></div>
   <div><b>Dati necessari e fonte</b><ul>${c.dati.map(([a,f])=>`<li>${a}${f?` <span>· ${f}</span>`:''}</li>`).join('')}</ul></div>
@@ -231,7 +231,7 @@ function go(i,fromPop){if(RUNNING)return;i=clamp(i|0,0,STEPS.length-1);const fo=
   if(i>fo){const st=STEPS[fo];toast(fo===S.step?whyNotDone(st):`Prima completa la fase ${fo+1}: ${st.t}`);if(fo!==S.step)i=fo;else return}
   _dir=i>=S.step?1:-1;document.documentElement.dataset.dir=_dir>0?'fwd':'back';const doIt=()=>{S.step=i;_lastCur='';_lastFig='';render()};
   if(document.startViewTransition&&!RM&&i!==S.step)document.startViewTransition(doIt);else doIt();if(!fromPop)try{history.pushState({s:i},'','#fase-'+(i+1))}catch(e){}
-  window.scrollTo({top:0,behavior:RM?'auto':'smooth'});$('#nav').classList.remove('open');document.body.classList.remove('phopen')}
+  window.scrollTo({top:0,behavior:RM?'auto':'smooth'});document.body.classList.remove('infoopen','figopen');$('#nav').classList.remove('open');document.body.classList.remove('phopen')}
 function toast(t){safe(()=>tutorSay('info',xesc(t)));document.querySelectorAll('.toast').forEach(x=>x.remove());const d=document.createElement('div');d.className='toast';d.setAttribute('role','status');d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),3600)}
 
 // ---------- effetti ----------
@@ -271,7 +271,7 @@ async function animList(t){const box=$('#ls-'+t.id),nr=$('#nr-'+t.id),thr=t.thr(
     nr.innerHTML=v>=thr-1e-9?`<b>${fmt(v,0)} ${t.unit}</b> ≥ ${fmt(thr,1)} ✔ è la misura giusta`:`${fmt(v,0)} ${t.unit} è meno di ${fmt(thr,1)}: troppo piccolo`;
     await sleep(T_(420));ch.classList.remove('scan');if(v===pick){ch.classList.add('pk','pop');break}ch.classList.add('seen')}await sleep(T_(1100))}
 async function lockRun(fn){if(RUNNING)return;RUNNING=true;document.body.classList.add('running');try{await fn()}catch(e){console.error(e)}RUNNING=false;document.body.classList.remove('running')}
-function finishTask(t,helped){CALC='';CALCR='';const s=tkS(t.id);s.done=true;s.sig=sigOf(t);if(helped)s.helped=true;delete s.msg;refreshDyn();
+function finishTask(t,helped){const s=tkS(t.id);s.done=true;s.sig=sigOf(t);if(helped)s.helped=true;delete s.msg;refreshDyn();
   const nx=document.querySelector('.task.cur,.mine textarea');if(nx)try{nx.scrollIntoView({block:'center',behavior:RM?'auto':'smooth'})}catch(e){}}
 
 // ---------- logica dei passi ----------
@@ -357,7 +357,7 @@ function setNum(k,t){const r=VALID[k]?checkNum(VALID[k],t.value):{v:parseNum(t.v
   t.classList.toggle('err',!!r.err);const ed=$('#e_'+k);if(ed)ed.textContent=r.err?'⚠ '+r.err:''}
 let _inT=0,_lastSlot=null;
 document.addEventListener('focusin',e=>{const t=e.target;if(t.classList&&t.classList.contains('slot'))_lastSlot=t;if(t.matches&&t.matches('input[data-k],select[data-k],textarea[data-k],input[data-cp]'))safe(()=>tutorField(t))});
-document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.calc){CALC=t.value;return}
+document.addEventListener('input',e=>{const t=e.target;
   if(t.id==='fastChk'){S.fast=t.checked;save();return}
   if(t.dataset.slot){const [id,k]=t.dataset.slot.split(':'),s=tkS(id);s.sv=s.sv||{};s.sv[k]=t.value;document.querySelectorAll(`[data-slot="${t.dataset.slot}"]`).forEach(x=>{if(x!==t)x.value=t.value});t.classList.remove('ok','err');save();return}
   if(t.dataset.res){tkS(t.dataset.res).rv=t.value;t.classList.remove('err');save();return}
@@ -382,17 +382,21 @@ document.addEventListener('change',async e=>{const t=e.target;
   if(t.dataset.k&&t.type==='checkbox'){S[t.dataset.k]=t.checked;return refreshDyn()}
   if(t.dataset.k&&t.tagName==='INPUT'&&t.dataset.t!=='s'&&t.type!=='range'){clearTimeout(_inT);refreshDyn()}});
 document.addEventListener('toggle',e=>{const t=e.target;if(!t.classList)return;if(t.classList.contains('more')){S.tipsOpen=t.open;save()}if(t.classList.contains('paper')){S.paperOpen=t.open;save()}if(t.classList.contains('donegrp')){S.doneOpen=t.open;save()}if(t.classList.contains('testa')){S.testaOpen=t.open;save()}if(t.classList.contains('provad')){S.provaOpen=t.open;save()}},true);
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelector('.lbox')?.remove();document.body.classList.remove('phopen');$('#nav').classList.remove('open');document.querySelector('.glpop')?.remove()}
-  if(e.key==='Enter'&&e.target.tagName==='INPUT'){const t=e.target;if(t.dataset.calc){e.preventDefault();calcKey('=');return}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelector('.lbox')?.remove();document.body.classList.remove('phopen','infoopen','figopen');$('#nav').classList.remove('open');document.querySelector('.glpop')?.remove()}
+  if(e.key==='Enter'&&e.target.tagName==='INPUT'){const t=e.target;
     if(t.dataset.slot){e.preventDefault();const all=[...document.querySelectorAll('input.slot')],i=all.indexOf(t);if(i<all.length-1)all[i+1].focus();else checkSlots(t.dataset.slot.split(':')[0]);return}
     if(t.dataset.res){e.preventDefault();checkRes(t.dataset.res);return}
     if(t.dataset.pres){e.preventDefault();checkProva(t.dataset.pres);return}if(t.type!=='file')t.blur()}});
 document.addEventListener('click',e=>{
   const gl=e.target.closest('.gl');if(gl){glossPop(gl);return}
-  const ckb=e.target.closest('[data-ck]');if(ckb){calcKey(ckb.dataset.ck);return}
-  const cnb=e.target.closest('[data-cnum]');if(cnb){const d=document.querySelector('.cdisp');if(d){CALC=d.value+cnb.dataset.cnum;d.value=CALC;d.focus({preventScroll:true})}return}
   if(e.target.closest('#tmini')){$('#nav').classList.toggle('open');return}
-  if(e.target.classList&&e.target.classList.contains('phback')){document.body.classList.remove('phopen');return}
+  if(e.target.classList&&e.target.classList.contains('phback')){document.body.classList.remove('phopen','infoopen');return}
+  if(e.target.closest('[data-info]')){openGuide();return}
+  if(e.target.closest('[data-fgo]')){S.fdone=S.fdone||{};S.fdone[STEPS[S.step].id]=1;S.fedit=null;render();return}
+  if(e.target.closest('[data-fedit]')){S.fdone=S.fdone||{};S.fdone[STEPS[S.step].id]=0;S.fedit=STEPS[S.step].id;render();return}
+  if(e.target.closest('[data-infoclose]')){document.body.classList.remove('infoopen');return}
+  if(e.target.closest('[data-figopen]')){document.body.classList.add('figopen');return}
+  if(e.target.closest('[data-figclose]')){document.body.classList.remove('figopen');return}
   if(!e.target.closest('.glpop'))document.querySelector('.glpop')?.remove();
   if(e.target.closest('.lb-x')){document.querySelector('.lbox')?.remove();return}
   if(RUNNING&&e.target.closest('button,[data-pos]')){toast('Aspetta un attimo: sto finendo.');e.preventDefault();return}
@@ -440,3 +444,7 @@ window.addEventListener('error',e=>{console.error(e);toastOnce('Qualcosa non ha 
 window.addEventListener('unhandledrejection',e=>{console.error(e.reason)});
 window.addEventListener('load',()=>{try{render();history.replaceState({s:S.step},'','#fase-'+(S.step+1))}catch(e){console.error(e);try{localStorage.removeItem(KEY)}catch(er){}S=fresh();render()}
   if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})});
+
+function setTopH(){const t=document.querySelector('.top');if(t)document.documentElement.style.setProperty('--toph',t.offsetHeight+'px')}addEventListener('resize',setTopH);setTopH();
+// il pulsante Continua risponde subito, anche se il campo appena compilato sta ancora perdendo il fuoco
+document.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-fgo]');if(!b||e.button)return;e.preventDefault();const a=document.activeElement;if(a&&a.dataset&&a.dataset.k)a.dispatchEvent(new Event('change',{bubbles:true}));S.fdone=S.fdone||{};S.fdone[STEPS[S.step].id]=1;S.fedit=null;render()});
