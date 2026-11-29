@@ -128,7 +128,7 @@ function guideDesc(){const st=STEPS[S.step];if(document.querySelector('[data-fgo
 let _attnKey='';
 function markAttn(){document.querySelectorAll('.attn').forEach(x=>x.classList.remove('attn'));const t=guideTarget();if(!t)return;t.classList.add('attn');
   const st=STEPS[S.step],ct=(st.tasks||[]).find(x=>!taskOk(x)),ts=ct?tkS(ct.id):{},key=S.step+'|'+(t.id||t.dataset.fgo||t.dataset.sk||t.dataset.chkslots||t.className.split(' ')[0])+'|'+(ct?ct.id+':'+(ts.stg||0)+':'+(ts.pi||0):'')+'|'+stepDone(st);
-  if(key===_attnKey)return;const first=!_attnKey||_attnKey.split('|')[0]!==String(S.step);_attnKey=key;if(first||t.closest('.mnav'))return;
+  if(key===_attnKey)return;const first=!_attnKey||_attnKey.split('|')[0]!==String(S.step);_attnKey=key;if(t.closest('.mnav'))return;if(first){setTimeout(()=>autoScroll(t),700);return}
   const ae=document.activeElement;if(ae&&ae.tagName==='TEXTAREA')return;setTimeout(()=>autoScroll(t),120)}
 function autoScroll(el){if(!el||!el.isConnected)return;const box=innerWidth>860?$('#lscroll'):null,r=el.getBoundingClientRect();
   if(box){const b=box.getBoundingClientRect();if(r.top>=b.top+8&&r.bottom<=b.bottom-8)return;const tall=r.height>b.height-40;box.scrollTo({top:box.scrollTop+(tall?r.top-b.top-12:r.top-b.top-(b.height-r.height)/2),behavior:RM?'auto':'smooth'})}
