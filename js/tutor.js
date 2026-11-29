@@ -27,9 +27,9 @@ function tutorNow(){const st=STEPS[S.step];
   if(st.tasks||st.form)return 'Fase completata. Ripassa il procedimento sul quaderno, poi premi “Avanti”.';
   return 'Leggi la scheda e premi “Avanti”.'}
 function renderTutor(anim){const el=$('#tstrip');if(!el)return;const st=STEPS[S.step],m=TUT.feed[0],fresh=m&&m.step===S.step&&m.kind!=='step';
-  const msg=fresh?m.html:tutorNow(),k=fresh?m.kind:'now',fig=document.querySelector('.step.hasfig:not(.figfirst)');
+  const msg=fresh?m.html:tutorNow(),k=fresh?m.kind:'now',fig=document.querySelector('.step.hasfig');
   el.className='tstrip '+k+(anim&&fresh?' pulse':'');
-  el.innerHTML=`<div class="av">${AV}</div><div class="tx">${msg}</div><div class="tsb"><button class="tbt" data-tut="help">${ic('bulb')} <span>Non ho capito</span></button>${fig?`<button class="tbt tsf" data-figopen="1">${ic('eye')} <span>Figura</span></button>`:''}</div>`}
+  el.innerHTML=`<div class="av">${AV}</div><div class="tx" data-texp="1" title="Tocca per leggere tutto">${msg}</div><div class="tsb"><button class="tbt" data-tut="help">${ic('bulb')} <span>Non ho capito</span></button>${fig?`<button class="tbt tsf" data-figopen="1">${ic('eye')} <span>Figura</span></button>`:''}</div>`}
 function tutorHelp(){const st=STEPS[S.step],t=curTaskObj();let h='';
   if(t){const s=S.tk[t.id]||{};
     if(t.kind==='num'){h=(s.stg||0)===0?`Ogni lettera della formula è un dato: ${Object.entries(t.slots(D)).map(([k,v])=>`<i>${k}</i> = ${v[2]}`).join(', ')}.`:(s.stg===1?TUT_TIP.slot:TUT_TIP.res);if(t.memo)h+=` Per ricordare la formula: ${t.memo}`;if(s.stg===2&&t.mid)h+=' '+t.mid(D)}
@@ -53,4 +53,4 @@ function tutorObserve(){const st=STEPS[S.step];
 function tutorIdle(){clearTimeout(TUT.idleT);TUT.idleT=setTimeout(()=>{if(document.hidden||RUNNING)return;const t=curTaskObj();if(t){tutorSay('tip','Sei fermo da un po’. '+(t.memo?'Per ricordare la formula: '+t.memo:t.help?safe(()=>t.help(D),''):'Tocca “Non ho capito” e ti spiego il passo.'))}},45000)}
 function tutorField(el){const c=el.closest('.ctrl');if(!c)return;const lab=c.querySelector('label')?.childNodes[0]?.textContent?.trim()||'',sug=c.querySelector('.sug')?.textContent||c.nextElementSibling?.classList?.contains('sug')&&c.nextElementSibling.textContent||'';
   const k=el.dataset.k||el.dataset.cp;const extra=k==='A'?'Scrivi solo il numero, senza unità.':k==='tilt'?'Scrivi i gradi, per esempio 35.':k==='Lone'?'Se la consegna non la indica, usa la stima proposta.':'';
-  if(lab)tutorSay('info',`<b>${xesc(lab)}</b>${sug?': '+xesc(sug.trim().replace(/([^.!?])$/,'$1.')):''}${extra?' '+extra:''}`)}
+  if(lab&&sug)tutorSay('info',`<b>${xesc(lab)}</b>${sug?': '+xesc(sug.trim().replace(/([^.!?])$/,'$1.')):''}${extra?' '+extra:''}`)}

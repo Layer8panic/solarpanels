@@ -391,6 +391,7 @@ document.addEventListener('click',e=>{
   const gl=e.target.closest('.gl');if(gl){glossPop(gl);return}
   if(e.target.closest('#tmini')){$('#nav').classList.toggle('open');return}
   if(e.target.classList&&e.target.classList.contains('phback')){document.body.classList.remove('phopen','infoopen');return}
+  if(e.target.closest('[data-texp]')){$('#tstrip')?.classList.toggle('exp');return}
   if(e.target.closest('[data-info]')){openGuide();return}
   if(e.target.closest('[data-fgo]')){S.fdone=S.fdone||{};S.fdone[STEPS[S.step].id]=1;S.fedit=null;render();return}
   if(e.target.closest('[data-fedit]')){S.fdone=S.fdone||{};S.fdone[STEPS[S.step].id]=0;S.fedit=STEPS[S.step].id;render();return}
@@ -438,7 +439,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.set){const k=b.dataset.set;let v=b.dataset.val;if(v!==''&&!isNaN(+v))v=+v;S[k]=v;if(k==='roof'){S.roofW=null;S.roofL=null;delete S.bad.roofW;delete S.bad.roofL;delete S.bad.tilt}if(k==='pan'&&v!=='custom')Object.keys(VALID_CP).forEach(x=>delete S.bad['cp_'+x]);return render()}
 });
 window.addEventListener('popstate',e=>{const i=e.state&&Number.isInteger(e.state.s)?e.state.s:0;go(i,true)});
-window.addEventListener('storage',e=>{if(e.key===KEY&&e.newValue&&!RUNNING){S=loadState();render();toast('Il progetto è stato aggiornato da un’altra scheda.')}});
+window.addEventListener('storage',e=>{if(e.key===KEY&&e.newValue&&!RUNNING&&e.oldValue&&e.newValue!==e.oldValue&&e.newValue!==safe(()=>JSON.stringify(S),'')){S=loadState();render();toast('Il progetto è stato aggiornato da un’altra scheda.')}});
 window.addEventListener('pagehide',saveNow);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveNow()});
 window.addEventListener('error',e=>{console.error(e);toastOnce('Qualcosa non ha funzionato: ricarica la pagina, i tuoi dati sono salvati.')});
 window.addEventListener('unhandledrejection',e=>{console.error(e.reason)});

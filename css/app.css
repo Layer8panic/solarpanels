@@ -474,3 +474,22 @@ body.infoopen .infod{transform:none}body.infoopen .phback{opacity:1;pointer-even
 @media (max-width:860px){.tblwrap th,.tblwrap td{white-space:normal;font-size:12.5px;padding:6px 4px}.tblwrap .ttab-h b{font-size:13px}}
 @media (max-width:860px){.tblwrap table.tt th,.tblwrap table.tt td{white-space:normal;padding:6px 3px;font-size:12.5px}.tblwrap table.tt{width:100%}}
 .pdots span{white-space:nowrap}@media (max-width:860px){.pdots{gap:4px}.pdots i{width:14px}}
+
+/* v14 ottimizzazione pc e smartphone */
+.tstrip .tx{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+.tstrip.exp .tx{display:block;-webkit-line-clamp:unset}
+.tsf span{display:inline}
+@media (max-width:860px){
+ .step.figfirst .rcol,.step.hasfig .rcol{display:none}
+ .step.hasfig .tsf{display:inline-flex}.tsf span{display:inline}
+ .opts{display:grid;grid-template-columns:1fr;gap:7px}.opts .opt{width:100%;text-align:left}
+ .opts.lampo{grid-template-columns:1fr}
+}
+@media (max-width:860px) and (max-height:520px){
+ .topin{padding:5px 12px}.mnav{padding:6px 10px calc(6px + env(safe-area-inset-bottom))}.mnav .btn{min-height:40px}
+ .tstrip .tx{-webkit-line-clamp:2}.shell{padding-bottom:64px}
+}
+@media (min-width:861px) and (max-height:760px){
+ .shell{padding-top:8px;padding-bottom:8px}.shead h2{font-size:19px}.tstrip{min-height:44px;padding:6px 10px}.tstrip .tx{-webkit-line-clamp:2;font-size:14px}
+ .navb .btn{min-height:42px}
+}
