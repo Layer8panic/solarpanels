@@ -3,7 +3,7 @@
 function b64bytes(b){const s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}
 async function buildReport(){
   TH=makeTheme();const D=compute(),L=makeLayout(),up=s=>String(s||'').toUpperCase().trim(),g=GLICOLE[D.gtype];
-  const mineP=id=>{const t=String((S.mine||{})[id]||'').replace(/[*_]/g,'').replace(/\s+/g,' ').trim();if(t)doc.p('**'+V('mh'+id,['Il mio ragionamento.','Osservazioni personali.','Con parole mie.','Come ho ragionato.'])+'** '+t)};
+  const mineP=id=>{const t=String((S.mine||{})[id]||'').replace(/[*_]/g,'').replace(/\s+/g,' ').trim();if(t)doc.p(t)};
   const photo=(k,cap,w)=>{const p=(typeof PHOTOS!=='undefined')&&PHOTOS[k];if(p&&p.url)doc.raw(b64bytes(p.url.split(',')[1]),p.w,p.h,w,cap)};
   const TITLE='PROGETTO IMPIANTO A PANNELLI SOLARI PER UN SERVIZIO COMBINATO';
   const ed=S.edificio==='palazzina'?'palazzina':'villetta unifamiliare',esp=(S.dir||'Sud').toLowerCase(),R=rngFrom(hashStr(seedStr()+'#rep'));

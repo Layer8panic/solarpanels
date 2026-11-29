@@ -119,12 +119,20 @@ function guideTarget(){const st=STEPS[S.step];if(st.report)return null;if(stepDo
   if(otherMissing(st).length)return document.querySelector('[data-goid]');
   const fg=document.querySelector('[data-fgo]');if(fg)return fg;
   const fb=document.querySelector('#formBox');if(fb&&st.tasks&&scr(st)==='form')return fb.querySelector('input.err,select.err')||[...fb.querySelectorAll('input[data-k],select[data-k],textarea')].find(x=>!String(x.value||'').trim())||fb;
-  const c=document.querySelector('.task.cur');if(!c)return fb||null;
+  const c=document.querySelector('.task.cur');if(!c)return fb||null;const pl=c.querySelector('.parts li.on');if(pl)return pl;
+  const srs=[...c.querySelectorAll('.src[data-sk]')];if(srs.length){const e=srs.find(x=>!String(document.querySelector(`[data-slot="${x.dataset.sk}"]`)?.value||'').trim());return e||c.querySelector('[data-chkslots]')||c}
   const fill=[...c.querySelectorAll('input')];const chk=c.querySelector('.btn:not(.ghost):not(:disabled)');
   return fill.length&&chk&&fill.every(x=>String(x.value||'').trim())?chk:c}
 function guideDesc(){const st=STEPS[S.step];if(document.querySelector('[data-fgo]'))return 'controlla i dati e premi “Continua”';
   if(st.tasks&&scr(st)==='form')return 'completa i dati della fase';const i=(st.tasks||[]).findIndex(t=>!taskOk(t));return i<0?'':`fai il passo ${i+1} di ${st.tasks.length}, evidenziato qui sotto`}
-function markAttn(){document.querySelectorAll('.attn').forEach(x=>x.classList.remove('attn'));const t=guideTarget();if(t)t.classList.add('attn')}
+let _attnKey='';
+function markAttn(){document.querySelectorAll('.attn').forEach(x=>x.classList.remove('attn'));const t=guideTarget();if(!t)return;t.classList.add('attn');
+  const st=STEPS[S.step],ct=(st.tasks||[]).find(x=>!taskOk(x)),ts=ct?tkS(ct.id):{},key=S.step+'|'+(t.id||t.dataset.fgo||t.dataset.sk||t.dataset.chkslots||t.className.split(' ')[0])+'|'+(ct?ct.id+':'+(ts.stg||0)+':'+(ts.pi||0):'')+'|'+stepDone(st);
+  if(key===_attnKey)return;const first=!_attnKey||_attnKey.split('|')[0]!==String(S.step);_attnKey=key;if(first||t.closest('.mnav'))return;
+  const ae=document.activeElement;if(ae&&ae.tagName==='TEXTAREA')return;setTimeout(()=>autoScroll(t),120)}
+function autoScroll(el){if(!el||!el.isConnected)return;const box=innerWidth>860?$('#lscroll'):null,r=el.getBoundingClientRect();
+  if(box){const b=box.getBoundingClientRect();if(r.top>=b.top+8&&r.bottom<=b.bottom-8)return;const tall=r.height>b.height-40;box.scrollTo({top:box.scrollTop+(tall?r.top-b.top-12:r.top-b.top-(b.height-r.height)/2),behavior:RM?'auto':'smooth'})}
+  else{const top=($('.top')?.offsetHeight||60)+8,bot=innerHeight-($('#mnav')?.offsetHeight||70)-8;if(r.top>=top&&r.bottom<=bot)return;const tall=r.height>bot-top;scrollTo({top:scrollY+(tall?r.top-top:r.top-top-(bot-top-r.height)/2),behavior:RM?'auto':'smooth'})}}
 function guideTo(){const t=guideTarget();document.body.classList.remove('figopen');if(!t)return;
   try{t.scrollIntoView({block:'center',behavior:RM?'auto':'smooth'})}catch(e){}
   t.classList.remove('callout');void t.offsetWidth;t.classList.add('callout');setTimeout(()=>t.classList.remove('callout'),2600);
@@ -155,7 +163,7 @@ function refreshDyn(){
     if(tasksDone(st)&&st.mine&&!blk)h+=mineHTML(st)}
   const gv=st.gives&&!blk&&!om.length?safe(()=>st.gives(D),null):null;
   if(gv&&stepDone(st))h+=`<div class="result"><h4>${ic('check')} Risultato</h4><div class="rg">${gv.map(([a,b])=>`<div><small>${a}</small><b>${b}</b></div>`).join('')}</div></div>`;
-  const ae=document.activeElement,aeSel=ae&&ae.dataset&&(ae.dataset.slot?`[data-slot="${ae.dataset.slot}"]`:ae.dataset.res?`[data-res="${ae.dataset.res}"]`:ae.dataset.mine?'[data-mine]':null);
+  const ae=document.activeElement,aeSel=ae&&ae.dataset&&(ae.dataset.slot?`[data-slot="${ae.dataset.slot}"]`:ae.dataset.res?`[data-res="${ae.dataset.res}"]`:ae.dataset.pin?`[data-pin="${ae.dataset.pin}"]`:ae.dataset.mine?'[data-mine]':null);
   $('#dyn').innerHTML=h;glossify($('#dyn'));if(aeSel){const e=document.querySelector(aeSel);if(e)e.focus({preventScroll:true})}
   const ct=document.querySelector('#dyn .task.cur'),ck=ct?ct.id+':'+(S.tk[ct.id.slice(4)]||{}).stg:'mine';if(ct&&ck!==_lastCur&&!RM){ct.classList.add('enter');const dn=[...document.querySelectorAll('#dyn .task.done')];if(_lastCur&&dn.length)dn[dn.length-1].classList.add('justdone')}_lastCur=ck;
   const fc=$('#figc');if(fc){const u0=UID;UID=900000;const fh=figPanel(st);UID=Math.max(u0,UID);const fk=(S.vw[st.id]||0)+':'+fh;if(fk!==_lastFig)fc.innerHTML=fh;if(fk!==_lastFig&&!RM)fc.querySelector('.fig')?.classList.add('enter');_lastFig=fk}
@@ -172,6 +180,11 @@ function symHTML(t,mode){const sl=t.slots(D),s=S.tk[t.id]||{},sv=s.sv||{};
     const st=s.sok&&s.sok[k]!=null?(s.sok[k]?'ok':'err'):'';return `<input class="slot ${st}" data-slot="${t.id}:${k}" inputmode="decimal" autocomplete="off" maxlength="12" value="${xesc(sv[k]??'')}" placeholder="${k}" aria-label="${xesc(v[2])}" size="${Math.max(3,Math.min(8,String(fmt(v[0],v[1])).length+1))}">`})}
 function foundNums(){const cur=S.step,out=[];for(const [sid,tid,lab,f,dec,u] of NUMS){const si=STEPS.findIndex(s=>s.id===sid);if(si<0)continue;
     const ok=si<cur?stepDone(STEPS[si]):si===cur&&(!tid||safe(()=>taskOk(findTask(tid)),false));if(!ok)continue;const v=safe(()=>f(D),null);if(v==null||isNaN(v))continue;out.push([lab,v,dec,u])}return out}
+function slotChoices(t,k){const sl=t.slots(D),[v,dec]=sl[k],F=x=>String(fmt(x,dec)),me=F(v),c=new Set();
+  slotKeys(t).forEach(j=>{if(j!==k){const [x]=sl[j];if(isFinite(x)&&x>0)c.add(String(fmt(x,Math.max(dec,sl[j][1]))))}});
+  safe(()=>foundNums(),[]).forEach(([,x,d])=>{if(isFinite(x)&&x>0&&x/v<8&&v/x<8)c.add(String(fmt(x,d)))});
+  [v*10,v/10,v*2].forEach(x=>c.add(F(x)));c.delete(me);
+  const R=rngFrom(hashStr(t.id+k)),o=[...c].sort((a,b)=>R()-.5).slice(0,2);o.push(me);return o.sort(()=>R()-.5)}
 function numsHTML(t){const L=foundNums();if(!L.length)return '';return `<div class="nums"><span>Numeri che hai già trovato (i più recenti per primi)</span>${L.reverse().map(([lab,v,dec,u])=>`<button class="numc" data-num="${String(fmt(v,dec))}" title="${xesc(lab)}"><small>${lab}</small><b>${fmt(v,dec)}</b> ${u}</button>`).join('')}</div>`}
 const SRC_TXT={'N × Ap':'si calcola: numero di pannelli × superficie di un pannello','il campo qui sopra':'è il valore che hai inserito nel campo in alto','il campo qui sopra (o 500)':'è il valore che hai inserito nel campo in alto (se è vuoto, si usano 500 mm c.a.)',
  'il passo precedente':'è il risultato del calcolo precedente','la scelta del passo precedente':'è il valore che hai scelto nella domanda precedente','la Tab. 7A (mm / 1000)':'si legge nella Tab. 7A in millimetri; per avere i metri si divide per 1000',
@@ -188,10 +201,11 @@ function curTask(t,i,n){const s=tkS(t.id);let body='';const miss=s.miss||0;
     body+=`<div class="stages"><span class="${stg>0?'ok':'on'}">1 · Formula</span><span class="${stg>1?'ok':stg===1?'on':''}">2 · Dati</span><span class="${stg>2?'ok':stg===2?'on':''}">3 · Conto</span></div>`;
     if(stg===0){body+=`<p class="sq">Quale formula usi? Leggi cosa vuol dire ogni lettera.</p>${legendHTML(t)}<div class="fopts">${fOpts(t).map(([j,[f]])=>`<button class="fopt ${s.fw&&s.fw.includes(j)?'no':''}" data-fopt="${t.id}" data-j="${j}">${symPlain(f)}</button>`).join('')}</div>`;
       if(s.fwhy)body+=`<div class="fb no">${s.fwhy}</div>`;if(t.memo&&(s.fw||[]).length)body+=`<div class="fb help">${ic('bulb')} Per ricordarla: ${t.memo}</div>`}
-    if(stg===1){body+=`<p class="sq">Metti i numeri al posto delle lettere. Sotto trovi dove prenderli. Puoi anche toccare un numero già trovato: va nella casella selezionata.</p>${t.memo?`<div class="memo">${ic('bulb')} Per ricordare la formula: ${t.memo}</div>`:''}<div class="slotf">${symHTML(t,'in')}</div>
-      <div class="srcs">${slotKeys(t).map(k=>{const v=t.slots(D)[k],ok=s.sok&&s.sok[k];return `<div class="src ${ok===true?'ok':ok===false?'err':''}"><i class="sv">${k}</i> <b>${v[2]}</b>: <span>${srcText(v[3])}.</span>${ok===false&&(s.sm&&s.sm[k]||0)>=2?` <b class="reveal">→ è ${fmt(v[0],v[1])}</b>`:''}</div>`}).join('')}</div>
-      ${numsHTML(t)}<div class="tact"><button class="btn" data-chkslots="${t.id}">Controlla i numeri</button></div>`;if(s.smsg)body+=`<div class="fb no">${s.smsg}</div>`}
-    if(stg===2){body+=`<div class="board static"><div class="l1">${symHTML(t,'val')}</div></div><p class="sq">Fai il conto e scrivi il risultato.</p>
+    if(stg===1){body+=`<p class="sq">Per ogni lettera tocca il valore giusto tra quelli proposti, oppure scrivilo tu nella casella.</p>${t.memo?`<div class="memo">${ic('bulb')} Per ricordare la formula: ${t.memo}</div>`:''}<div class="slotf">${symHTML(t,'in')}</div>
+      <div class="srcs">${slotKeys(t).map(k=>{const v=t.slots(D)[k],ok=s.sok&&s.sok[k],cur=String((s.sv||{})[k]??'').trim();return `<div class="src ${ok===true?'ok':ok===false?'err':''}" data-sk="${t.id}:${k}"><div class="sh"><i class="sv">${k}</i> <b>${v[2]}</b> <span>${srcText(v[3])}.</span></div><div class="sch">${slotChoices(t,k).map(x=>`<button type="button" class="numc ${cur===x?'sel':''}" data-sfill="${t.id}:${k}" data-v="${x}">${x}</button>`).join('')}</div>${ok===false&&(s.sm&&s.sm[k]||0)>=2?`<b class="reveal">→ è ${fmt(v[0],v[1])}</b>`:''}</div>`}).join('')}</div>
+      <div class="tact"><button class="btn" data-chkslots="${t.id}">Controlla i numeri</button></div>`;if(s.smsg)body+=`<div class="fb no">${s.smsg}</div>`}
+    if(stg===2&&t.parts)body+=partsHTML(t,s);
+    if(stg===2&&!t.parts){body+=`<div class="board static"><div class="l1">${symHTML(t,'val')}</div></div><p class="sq">Fai il conto e scrivi il risultato.</p>
       <div class="resrow"><input class="resin ${s.rmsg?'err':''}" data-res="${t.id}" inputmode="decimal" autocomplete="off" maxlength="14" value="${xesc(s.rv||'')}" placeholder="risultato"><span class="u">${t.unit}</span><button class="btn" data-chkres="${t.id}">Controlla</button></div>
       ${s.rmsg?`<div class="fb no">${s.rmsg}</div>`:''}${(s.tries||0)>=3?`<div class="tact"><button class="btn sm ghost" data-showcalc="${t.id}">${ic('eye')} Mostrami il conto svolto</button></div>`:''}`}
     if(stg===3)body+=`<div class="board" id="bd-${t.id}"></div>`}
@@ -277,7 +291,7 @@ async function animList(t){const box=$('#ls-'+t.id),nr=$('#nr-'+t.id),thr=t.thr(
     nr.innerHTML=v>=thr-1e-9?`<b>${fmt(v,0)} ${t.unit}</b> ≥ ${fmt(thr,1)} ✔ è la misura giusta`:`${fmt(v,0)} ${t.unit} è meno di ${fmt(thr,1)}: troppo piccolo`;
     await sleep(T_(420));ch.classList.remove('scan');if(v===pick){ch.classList.add('pk','pop');break}ch.classList.add('seen')}await sleep(T_(1100))}
 async function lockRun(fn){if(RUNNING)return;RUNNING=true;document.body.classList.add('running');try{await fn()}catch(e){console.error(e)}RUNNING=false;document.body.classList.remove('running')}
-function finishTask(t,helped){const s=tkS(t.id);s.done=true;s.sig=sigOf(t);if(helped)s.helped=true;delete s.msg;if(t.id==='n4'){S.vw.numero=2;if(innerWidth<=860){document.body.classList.add('figopen');setTimeout(()=>document.body.classList.remove('figopen'),Math.round((1.6+(D.N||4)*.45)*1000)+1800)}}refreshDyn();
+function finishTask(t,helped){setTimeout(()=>{const f=$('#figc');if(f){f.classList.remove('flash');void f.offsetWidth;f.classList.add('flash')}},300);const s=tkS(t.id);s.done=true;s.sig=sigOf(t);if(helped)s.helped=true;delete s.msg;if(t.id==='n4'){S.vw.numero=2;if(innerWidth<=860){document.body.classList.add('figopen');setTimeout(()=>document.body.classList.remove('figopen'),Math.round((1.6+(D.N||4)*.45)*1000)+1800)}}refreshDyn();
   const nx=document.querySelector('.task.cur,.mine textarea');if(nx)try{nx.scrollIntoView({block:'center',behavior:RM?'auto':'smooth'})}catch(e){}}
 
 // ---------- logica dei passi ----------
@@ -292,6 +306,19 @@ function checkSlots(id){const t=findTask(id);if(!t)return;const s=tkS(id),sl=t.s
   if(!bad.length){s.stg=2;delete s.smsg;refreshDyn();const r=document.querySelector(`[data-res="${id}"]`);if(r){r.focus();burst(r,10)}return}
   s.smsg=mm||(bad.some(k=>String(s.sv[k]??'').trim()==='')?'Riempi tutte le caselle.':`Controlla ${bad.map(k=>`<i class="sv">${k}</i>`).join(', ')}: guarda qui sotto dove si trova${bad.length>1?'no':''}.`);
   refreshDyn();shake($('#cur-'+id))}
+function partsHTML(t,s){const P=t.parts(D),pi=s.pi||0,R=j=>fmt(P[j][1],P[j][2]),lab=(l,j)=>l.replace(/\{(\d)\}/g,(m,n)=>+n-1<pi?`<b>${R(+n-1)}</b>`:`<i class="rr">risultato ${n}</i>`);
+  return `<div class="board static"><div class="l1">${symHTML(t,'val')}</div></div><p class="sq">Il conto ha più passaggi: falli uno alla volta, anche sul quaderno.</p><ol class="parts">${P.map(([l,v,dec,note],j)=>j<pi?`<li class="ok"><span class="pn">${ic('check')}</span><span class="pe">${lab(l,j)} = <b>${R(j)}</b>${j===P.length-1?' '+t.unit:''}</span></li>`
+   :j===pi?`<li class="on"><span class="pn">${j+1}</span><div class="pw"><span class="pe">${lab(l,j)} =</span><span class="pinr"><input class="resin pin ${s.pmsg?'err':''}" data-pin="${t.id}" inputmode="decimal" autocomplete="off" maxlength="14" value="${xesc(s.pv||'')}" placeholder="?">${j===P.length-1?`<span class="u">${t.unit}</span>`:''}<button class="btn" data-chkpart="${t.id}">Controlla</button></span><small class="pnote">${note}</small>${s.pmsg?`<div class="fb no">${s.pmsg}</div>`:''}${(s.ptr||0)>=3?`<button class="btn sm ghost" data-pshow="${t.id}">${ic('eye')} Mostrami questo passaggio</button>`:''}</div></li>`
+   :`<li class="nx"><span class="pn">${j+1}</span><span class="pe">${lab(l,j)}</span></li>`).join('')}</ol>`}
+function checkPart(id,reveal){const t=findTask(id);if(!t)return;const s=tkS(id),P=t.parts(D),pi=s.pi||0,[,val,dec]=P[pi],last=pi===P.length-1;
+  const v=reveal?val:parseNum(s.pv);if(isNaN(v)){s.pmsg='Scrivi un numero, ad esempio 12,5.';refreshDyn();shake($('#cur-'+id));return}
+  const exp=last?t.exp(D):val,tol=last?Math.max(t.abs??0.05,(t.tol??0.01)*Math.abs(exp)):Math.max(0.6*10**-dec,Math.abs(val)*0.015);
+  if(reveal)s.helped=true;
+  if(reveal||Math.abs(v-exp)<=tol){delete s.pmsg;s.ptr=0;s.pv='';s.pi=pi+1;
+    if(last){s.rv=String(fmt(val,dec));s.stg=3;refreshDyn();lockRun(async()=>{await animCalc($('#bd-'+id),strip(symHTML(t,'val')),t.show(D));finishTask(t,!!s.helped)});return}
+    refreshDyn();const n=document.querySelector(`[data-pin="${id}"]`);if(n){n.focus({preventScroll:true});burst(n.closest('li').previousElementSibling||n,10)}return}
+  s.ptr=(s.ptr||0)+1;const near=v!==0&&[1000,100,10].some(f=>Math.abs(v*f-exp)<=tol*1.5||Math.abs(v/f-exp)<=tol*1.5);
+  s.pmsg=near?'Le cifre sono giuste ma la virgola è nel posto sbagliato.':s.ptr===1?'Non torna: rifai questo passaggio con calma.':'Suggerimento: '+P[pi][3];refreshDyn();shake($('#cur-'+id))}
 function checkRes(id){const t=findTask(id);if(!t)return;const s=tkS(id),v=parseNum(s.rv),exp=t.exp(D);
   if(isNaN(v)){s.rmsg='Scrivi un numero, ad esempio 12,5.';refreshDyn();shake($('#cur-'+id));return}
   const tol=Math.max(t.abs??0.05,(t.tol??0.01)*Math.abs(exp));
@@ -361,6 +388,7 @@ document.addEventListener('input',e=>{const t=e.target;
   if(t.id==='fastChk'){S.fast=t.checked;save();return}
   if(t.dataset.slot){const [id,k]=t.dataset.slot.split(':'),s=tkS(id);s.sv=s.sv||{};s.sv[k]=t.value;document.querySelectorAll(`[data-slot="${t.dataset.slot}"]`).forEach(x=>{if(x!==t)x.value=t.value});t.classList.remove('ok','err');save();return}
   if(t.dataset.res){tkS(t.dataset.res).rv=t.value;t.classList.remove('err');save();return}
+  if(t.dataset.pin){tkS(t.dataset.pin).pv=t.value;t.classList.remove('err');save();return}
   if(t.dataset.pres){tkS(t.dataset.pres).rv=t.value;t.classList.remove('err');save();return}
   if(t.dataset.mine){S.mine[t.dataset.mine]=t.value.slice(0,5000);const st=STEPS[S.step],er=mineErr(st);const w=$('#mwc');if(w)w.textContent=words(t.value).length+' parole';const m=$('#merr');if(m)m.textContent=er?'Consiglio: '+er:'✔ Va bene: questo testo andrà nella tua relazione.';const ak=$('#mask');if(ak)ak.innerHTML=askList(st);
     t.closest('.mine').classList.toggle('ok',!er);updNext();renderNav();save();return}
@@ -386,6 +414,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelec
   if(e.key==='Enter'&&e.target.tagName==='INPUT'){const t=e.target;
     if(t.dataset.slot){e.preventDefault();const all=[...document.querySelectorAll('input.slot')],i=all.indexOf(t);if(i<all.length-1)all[i+1].focus();else checkSlots(t.dataset.slot.split(':')[0]);return}
     if(t.dataset.res){e.preventDefault();checkRes(t.dataset.res);return}
+    if(t.dataset.pin){e.preventDefault();checkPart(t.dataset.pin);return}
     if(t.type!=='file')t.blur()}});
 document.addEventListener('click',e=>{
   const gl=e.target.closest('.gl');if(gl){glossPop(gl);return}
@@ -420,11 +449,17 @@ document.addEventListener('click',e=>{
   if(b.dataset.dstep){const nm=b.dataset.dstep,G=DRAW[nm];S.dstep[nm]=clamp((S.dstep[nm]||0)+(+b.dataset.d),0,G.steps.length-1);const f=$('#figc');if(f)f.innerHTML=figPanel(STEPS[S.step]);save();return}
   if(b.dataset.fopt){const id=b.dataset.fopt,t=findTask(id),s=tkS(id),j=+b.dataset.j;if(!t)return;
     if(j===0){s.stg=1;delete s.fwhy;refreshDyn();const f=document.querySelector('input.slot');if(f){f.focus();burst(f,10)}}else{s.fw=[...new Set([...(s.fw||[]),j])];s.fwhy='✘ '+(altOf(t)[j-1]||['',''])[1];refreshDyn();shake($('#cur-'+id))}return}
+  if(b.dataset.sfill){const [id,k]=b.dataset.sfill.split(':'),s=tkS(id);s.sv=s.sv||{};s.sv[k]=b.dataset.v;if(s.sok)delete s.sok[k];const ins=document.querySelector(`[data-slot="${b.dataset.sfill}"]`);
+    if(ins){ins.value=b.dataset.v;ins.classList.remove('ok','err');ins.classList.add('filled');setTimeout(()=>ins.classList.remove('filled'),500)}
+    b.parentElement.querySelectorAll('.numc').forEach(x=>x.classList.toggle('sel',x===b));b.closest('.src')?.classList.remove('err');burst(b,6);save();markAttn();
+    const t=findTask(id);if(t&&slotKeys(t).every(j=>String((s.sv||{})[j]??'').trim()))setTimeout(()=>checkSlots(id),380);return}
   if(b.dataset.num!=null){const ins=[...document.querySelectorAll('input.slot')];let tg=ins.find(x=>x===_lastSlot)||ins.find(x=>!x.value.trim())||ins[0];if(tg){tg.value=b.dataset.num;tg.dispatchEvent(new Event('input',{bubbles:true}));tg.classList.add('filled');setTimeout(()=>tg.classList.remove('filled'),500);const nx=ins[ins.indexOf(tg)+1];if(nx&&!nx.value.trim()){nx.focus();_lastSlot=nx}else{tg.focus();_lastSlot=tg}}return}
   if(b.dataset.pavvio){const ta=document.querySelector('[data-k="consegna"]');if(ta){ta.value=(ta.value.trim()?ta.value.trim()+' ':'')+PRES_AVVIO.join(' ');ta.dispatchEvent(new Event('input',{bubbles:true}));ta.focus();const i=ta.value.indexOf('___');if(i>=0)ta.setSelectionRange(i,i+3)}return}
   if(b.dataset.avvio){const st=STEPS.find(x=>x.id===b.dataset.avvio),ta=document.querySelector('[data-mine]');if(st&&ta){const add=st.mine.avvio.join(' ');ta.value=(ta.value.trim()?ta.value.trim()+' ':'')+add;ta.dispatchEvent(new Event('input',{bubbles:true}));ta.focus();const i=ta.value.indexOf('___');if(i>=0)ta.setSelectionRange(i,i+3)}return}
   if(b.dataset.chkslots)return checkSlots(b.dataset.chkslots);
   if(b.dataset.chkres)return checkRes(b.dataset.chkres);
+  if(b.dataset.chkpart)return checkPart(b.dataset.chkpart);
+  if(b.dataset.pshow)return checkPart(b.dataset.pshow,true);
   if(b.dataset.psol){const t=findTask(b.dataset.psol);if(t){const s=tkS(t.id);s.helped=true;finishTask(t,true)}return}
   if(b.dataset.showcalc){const id=b.dataset.showcalc,t=findTask(id),s=tkS(id);if(!t)return;s.stg=3;s.helped=true;refreshDyn();lockRun(async()=>{await animCalc($('#bd-'+id),strip(symHTML(t,'val')),t.show(D));await sleep(T_(800));finishTask(t,true)});return}
   if(b.dataset.show){const id=b.dataset.show,t=findTask(id);if(!t)return;lockRun(async()=>{if(t.kind==='list')await animList(t);else await animScan(t);finishTask(t,true)});return}

@@ -554,3 +554,41 @@ body.infoopen .infod{transform:none}body.infoopen .phback{opacity:1;pointer-even
 @keyframes pdrop{0%{opacity:0;transform:translateY(-90px)}70%{opacity:1}100%{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.pdrop{animation:none}}
 .pfade{animation:pfade .5s ease both}@keyframes pfade{from{opacity:0}to{opacity:1}}@media (prefers-reduced-motion:reduce){.pfade{animation:none}}
+/* v17 dati da scegliere, conto a passaggi, app più viva */
+.src{display:flex;flex-direction:column;gap:6px;padding:9px 11px;border-radius:12px;background:#f7f9fd;border:1px solid #e2e8f2;transition:background .25s,border-color .25s}
+.src.ok{background:#eaf7ef;border-color:#bfe3cd}.src.err{background:#fdeeee;border-color:#f2c4c4}
+.src .sh{font-size:15px;line-height:1.4}.src .sh span{color:var(--muted);font-size:13.5px}
+.sch{display:flex;flex-wrap:wrap;gap:8px}
+.sch .numc{min-width:74px;min-height:44px;padding:0 14px;border-radius:11px;border:2px solid #d3ddec;background:#fff;font:700 17px inherit;font-family:inherit;color:var(--navy);cursor:pointer;transition:transform .12s,border-color .2s,background .2s}
+.sch .numc:hover{border-color:var(--sun);transform:translateY(-1px)}.sch .numc:active{transform:scale(.95)}
+.sch .numc.sel{background:var(--navy);border-color:var(--navy);color:#fff;animation:pop .3s ease}
+.srcs{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+.parts{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:8px;counter-reset:none}
+.parts li{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;border:1px solid #e2e8f2;background:#f7f9fd;font-size:17px;transition:all .3s}
+.parts .pn{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:14px;background:#dfe6f1;color:var(--navy)}
+.parts li.ok{background:#eaf7ef;border-color:#bfe3cd;animation:partIn .4s ease}.parts li.ok .pn{background:#2e8b57;color:#fff}.parts li.ok .pn svg{width:16px;height:16px}
+.parts li.on{background:#fff;border:2px solid var(--sun);box-shadow:0 6px 18px rgba(245,166,35,.15);animation:partIn .35s ease}.parts li.on .pn{background:var(--sun);color:var(--navy)}
+.parts li.nx{opacity:.55}
+.parts .pw{flex:1;display:flex;flex-direction:column;gap:8px;min-width:0}
+.parts .pinr{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.parts .pin{width:140px;font-size:18px}
+.parts .pnote{color:var(--muted);font-size:14px;line-height:1.4}
+.parts .rr{font-style:normal;color:#8a6d1e;background:#fff4d6;border-radius:6px;padding:0 5px;font-size:.9em}
+@keyframes partIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes pop{0%{transform:scale(.9)}60%{transform:scale(1.08)}100%{transform:scale(1)}}
+/* il sole del tutor è vivo */
+.tstrip .av svg{overflow:visible}
+.tstrip .av svg g{transform-origin:20px 17px;animation:rays 14s linear infinite}
+.tstrip .av svg circle{transform-origin:20px 17px;animation:breathe 3.2s ease-in-out infinite}
+.tstrip.ok .av svg{animation:hop .6s ease}.tstrip.err .av svg{animation:nope .45s ease}
+@keyframes rays{to{transform:rotate(360deg)}}
+@keyframes breathe{50%{transform:scale(1.08)}}
+@keyframes hop{40%{transform:translateY(-6px) scale(1.08)}}
+@keyframes nope{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.tstrip .tx{animation:txIn .35s ease}
+@keyframes txIn{from{opacity:0;transform:translateX(6px)}to{opacity:1;transform:none}}
+.pdots i.ok{animation:dotOk .5s ease}@keyframes dotOk{50%{transform:scaleY(1.8)}}
+.pdots i.on{animation:dotOn 1.6s ease-in-out infinite}@keyframes dotOn{50%{opacity:.55}}
+.figcard.flash{animation:figFlash 1.2s ease}@keyframes figFlash{30%{box-shadow:0 0 0 5px rgba(46,139,87,.35)}}
+.slot.filled{animation:pop .35s ease}
+@media (prefers-reduced-motion:reduce){.tstrip .av svg,.tstrip .av svg g,.tstrip .av svg circle,.tstrip .tx,.parts li,.pdots i,.figcard.flash,.sch .numc.sel{animation:none!important}}
+.memo{display:block!important}.memo svg{vertical-align:-3px;margin-right:4px}

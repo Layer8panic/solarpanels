@@ -18,7 +18,7 @@ function tutorNow(){const st=STEPS[S.step];
   if(st.form&&st.tasks&&scr(st)==='form')return 'Dati inseriti. Controllali e premi “Continua”.';
   const t=curTaskObj();
   if(t){const s=S.tk[t.id]||{};
-    if(t.kind==='num'){const g=s.stg||0;return g===0?'Scegli la formula giusta tra quelle proposte.':g===1?'Scrivi nelle caselle i numeri al posto delle lettere.':'Fai il conto sul quaderno e scrivi il risultato.'}
+    if(t.kind==='num'){const g=s.stg||0;if(g===2&&t.parts){const n=t.parts(D).length,i=(s.pi||0)+1;return `Passaggio ${i} di ${n}: fai solo questo conto e scrivi il risultato nella casella.`}return g===0?'Scegli la formula giusta tra quelle proposte.':g===1?'Per ogni lettera tocca il valore giusto: lo trovi nel punto indicato accanto.':'Fai il conto sul quaderno e scrivi il risultato.'}
     if(t.kind==='cell'||t.kind==='read')return 'Tocca direttamente la cella giusta nella tabella.';
     if(t.kind==='list')return 'Scegli la misura che si trova in commercio.';
     return t.lampo?'Verifica rapida: scegli la risposta giusta.':'Scegli la risposta che ti sembra giusta.'}
