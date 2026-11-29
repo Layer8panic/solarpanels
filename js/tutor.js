@@ -8,8 +8,7 @@ const TUT_TIP={fopt:'Leggi la legenda: ogni lettera è un dato. Chiediti quale o
  res:'Rifai il conto un pezzo alla volta e scrivi i passaggi sul quaderno: prima parentesi e potenze, poi moltiplicazioni e divisioni, infine somme.',
  cell:'Prima di toccare, leggi l’intestazione della riga (a sinistra) e della colonna (in alto): devono corrispondere a quello che cerchi.',
  chip:'In commercio si prende sempre la prima misura uguale o più grande del valore calcolato.',
- pick:'Rileggi la domanda e pensa a cosa succede davvero nell’impianto. Puoi toccare “Suggerimento”.',
- prova:'Scrivi prima la formula con le lettere, poi sostituisci i numeri nuovi uno alla volta.'};
+ pick:'Rileggi la domanda e pensa a cosa succede davvero nell’impianto. Puoi toccare “Suggerimento”.'};
 function curTaskObj(){const st=STEPS[S.step];if(!st.tasks||otherMissing(st).length)return null;return st.tasks.find(t=>!taskOk(t))||null}
 function tutorNow(){const st=STEPS[S.step];
   if(st.report){const todo=STEPS.filter(s=>!s.report&&!stepDone(s));return todo.length?`Mancano ${todo.length} fasi: torna a “${todo[0].t}”.`:'Carica le foto dei due disegni fatti a mano, poi scarica la relazione e la scheda di allenamento.'}
@@ -18,11 +17,11 @@ function tutorNow(){const st=STEPS[S.step];
   const b=stepBlock(st);if(b)return strip(b.replace(/<div[\s\S]*$/,''));
   if(st.form&&st.tasks&&scr(st)==='form')return 'Dati inseriti. Controllali e premi “Continua”.';
   const t=curTaskObj();
-  if(t){const s=S.tk[t.id]||{},q=strip(safe(()=>t.q(D),''));
-    if(t.kind==='num'){const g=s.stg||0;return q+' '+(g===0?'Primo passo: scegli la formula giusta tra quelle proposte.':g===1?'Secondo passo: scrivi nelle caselle i numeri al posto delle lettere.':'Terzo passo: fai il conto e scrivi il risultato.')}
-    if(t.kind==='cell'||t.kind==='read')return q+' Tocca direttamente la cella nella tabella.';
-    if(t.kind==='list')return q;if(t.kind==='prova')return 'Prova con numeri nuovi: scrivi la formula sul quaderno e calcola il risultato con i dati mostrati.';
-    return q}
+  if(t){const s=S.tk[t.id]||{};
+    if(t.kind==='num'){const g=s.stg||0;return g===0?'Scegli la formula giusta tra quelle proposte.':g===1?'Scrivi nelle caselle i numeri al posto delle lettere.':'Fai il conto sul quaderno e scrivi il risultato.'}
+    if(t.kind==='cell'||t.kind==='read')return 'Tocca direttamente la cella giusta nella tabella.';
+    if(t.kind==='list')return 'Scegli la misura che si trova in commercio.';
+    return t.lampo?'Verifica rapida: scegli la risposta giusta.':'Scegli la risposta che ti sembra giusta.'}
   if(st.mine){const e=mineErr(st);if(e)return 'Fase completata: puoi premere “Avanti”. Ti consiglio prima di scrivere la spiegazione personale; se ti serve, usa “Aiutami a scrivere”.'}
   if(st.tasks||st.form)return 'Fase completata. Ripassa il procedimento sul quaderno, poi premi “Avanti”.';
   return 'Leggi la scheda e premi “Avanti”.'}
@@ -33,7 +32,7 @@ function renderTutor(anim){const el=$('#tstrip');if(!el)return;const st=STEPS[S.
 function tutorHelp(){const st=STEPS[S.step],t=curTaskObj();let h='';
   if(t){const s=S.tk[t.id]||{};
     if(t.kind==='num'){h=(s.stg||0)===0?`Ogni lettera della formula è un dato: ${Object.entries(t.slots(D)).map(([k,v])=>`<i>${k}</i> = ${v[2]}`).join(', ')}.`:(s.stg===1?TUT_TIP.slot:TUT_TIP.res);if(t.memo)h+=` Per ricordare la formula: ${t.memo}`;if(s.stg===2&&t.mid)h+=' '+t.mid(D)}
-    else if(t.help)h=t.help(D);else if(t.kind==='prova')h=TUT_TIP.prova+(t.base.memo?' Ricorda: '+t.base.memo:'');else h=TUT_TIP[t.kind==='list'?'chip':'cell']||'';
+    else if(t.help)h=t.help(D);else h=TUT_TIP[t.kind==='list'?'chip':'cell']||'';
     if(t.why&&t.kind!=='num')h+=' '+t.why(D)}
   else{const g=safe(()=>st.tutor(D),{});h=strip(g.perche||g.msg||'')}
   tutorSay('tip',h||'Leggi la scheda della fase: trovi obiettivo, dati e procedimento.')}
@@ -46,7 +45,7 @@ function tutorObserve(){const st=STEPS[S.step];
       tutorSay(s.helped?'tip':'ok',`${s.helped?'Fatto con l’aiuto: ripetilo sul quaderno.':V('ok'+id,['Giusto!','Esatto.','Bene.','Corretto.'])} ${a?xesc(strip(a)).replace(/\.$/,'')+'.':''} ${t.ok?t.ok(D):t.why?safe(()=>t.why(D),''):''}`)}}
     TUT.done=ids;
     const t=curTaskObj();if(t){const s=S.tk[t.id]||{};let m='',k='';
-      if(s.fwhy){m=s.fwhy;k='fopt'}else if(s.smsg){m=s.smsg;k='slot'}else if(s.rmsg){m=s.rmsg;k=t.kind==='prova'?'prova':'res'}else if(s.msg){m=s.msg;k=t.kind==='list'?'chip':'cell'}else if(t.kind==='pick'&&s.v!=null&&!taskOk(t)){m=t.bad?safe(()=>t.bad(D),''):'Non è la risposta giusta.';k='pick'}
+      if(s.fwhy){m=s.fwhy;k='fopt'}else if(s.smsg){m=s.smsg;k='slot'}else if(s.rmsg){m=s.rmsg;k='res'}else if(s.msg){m=s.msg;k=t.kind==='list'?'chip':'cell'}else if(t.kind==='pick'&&s.v!=null&&!taskOk(t)){m=t.bad?safe(()=>t.bad(D),''):'Non è la risposta giusta.';k='pick'}
       const sig=t.id+'|'+m+'|'+(s.tries||0)+'|'+(s.miss||0)+'|'+(s.fw||[]).length;if(m&&TUT.seen.err!==sig){TUT.seen.err=sig;tutorSay('err',`${strip(m).replace(/^✘\s*/,'')} <em>${TUT_TIP[k]||''}</em>`)}}}
   if(st.mine&&tasksDone(st)){const e=mineErr(st),key=e.replace(/\(ora \d+\)/,'');if(key&&TUT.seen.mine!==key&&!/^Scrivi almeno/.test(key)){TUT.seen.mine=key;tutorSay('info',e)}if(!e&&TUT.seen.mine!=='ok'){TUT.seen.mine='ok';tutorSay('ok','La spiegazione è completa: entrerà nella relazione.')}}
   renderTutor(false);tutorIdle()}

@@ -46,14 +46,13 @@ const AV=`<svg width="30" height="30" viewBox="0 0 40 40"><circle cx="20" cy="17
 
 // ---------- stato dei passi ----------
 function tkS(id){return S.tk[id]||(S.tk[id]={})}
-const AUTO=['num','cell','read','list','prova'];
+const AUTO=['num','cell','read','list'];
 const safe=(f,d)=>{try{return f()}catch(e){return d}};
 function symOf(t){return typeof t.sym==='function'?t.sym(D):t.sym}
 function altOf(t){return typeof t.alt==='function'?t.alt(D):(t.alt||[])}
 function slotKeys(t){return [...new Set((symOf(t).match(/\{(\w+)\}/g)||[]).map(x=>x.slice(1,-1)))]}
 function cellTarget(t){if(t.kind==='read'){const [r,c]=t.readAt(D);return {r,c}}return t.target(D)}
 function sigOf(t){return safe(()=>{
-  if(t.kind==='prova')return fmt(t.data(D).exp,4)+'|'+(S.variant||0);
   if(t.kind==='num'){const sl=t.slots(D);return fmt(t.exp(D),4)+'|'+slotKeys(t).map(k=>fmt(sl[k][0],4)).join(',')}
   if(t.kind==='cell'||t.kind==='read')return JSON.stringify(cellTarget(t))+'|'+(t.thr?fmt(t.thr(D),2):'');
   if(t.kind==='list')return String(listPick(t));return ''},'x')}
@@ -62,7 +61,7 @@ function taskOk(t){const s=S.tk[t.id]||{};
   if(t.kind==='pick'){if(s.v==null)return false;const ops=safe(()=>t.opts(D).map(o=>String(o[0])),[]);if(!ops.includes(String(s.v)))return false;
     if(t.correct&&String(s.v)!==String(t.correct(D)))return false;if(t.check&&!safe(()=>t.check(D),false))return false;return true}
   return true}
-function revalidate(){let n=0;for(const st of STEPS){const x=st.extra,sx=x&&S.tk[x.id];if(sx&&sx.done&&sx.sig!==sigOf(x))S.tk[x.id]={}}for(const st of STEPS)for(const t of (st.tasks||[])){const s=S.tk[t.id];if(!s)continue;
+function revalidate(){let n=0;for(const st of STEPS)for(const t of (st.tasks||[])){const s=S.tk[t.id];if(!s)continue;
   if(AUTO.includes(t.kind)&&s.done&&s.sig!==sigOf(t)){S.tk[t.id]={};n++}
   else if(t.kind==='pick'&&s.v!=null&&!safe(()=>t.opts(D).some(o=>String(o[0])===String(s.v)),true)){S.tk[t.id]={};if(!t.key.startsWith('_'))S[t.key]=null;n++}}
   if(n&&D)toast(`Hai cambiato un dato: ${n} ${n>1?'passi vanno rifatti':'passo va rifatto'} con i numeri nuovi.`);return n}
@@ -101,17 +100,17 @@ function render(){
   if(om.length)html+=`<div class="card"><p style="margin-top:0">Per questa fase mi servono ancora: <b>${om.map(k=>NEED_NAMES[k]).join(', ')}</b>.</p><button class="btn" data-goid="${NEED_STEP[om[0]]}">Vai a inserirli</button></div>`;
   else if(st.report)html+=reportUI();
   else html+=`<div id="usesBox"></div>${st.form&&scr(st)==='form'?`<div class="card" id="formBox">${st.form(D)}</div>`:''}<div id="dyn"></div>`;
-  html+=`</div><div class="navb"><button class="btn ghost" data-nav="-1" ${S.step?'':'disabled'}>← Indietro</button>${S.step<STEPS.length-1?`<button class="btn" id="nextBtn" data-nav="1">Avanti →</button>`:''}</div></div>`;
+  html+=`</div></div>`;
   if(hasFig)html+=`<div class="rcol"><button class="btn sm ghost figx" data-figclose="1">✕ Chiudi la figura</button><div class="figcard" id="figc"></div></div>`;
   html+='</div>';document.body.classList.remove('figopen');
   $('#main').innerHTML=html;
-  $('#mnav').innerHTML=`<button class="btn ghost" data-nav="-1" ${S.step?'':'disabled'}>←</button><span class="ct">${S.step+1} / ${STEPS.length}</span>${S.step<STEPS.length-1?`<button class="btn" id="nextBtnM" data-nav="1">Avanti →</button>`:`<button class="btn sun" id="docBtn2">${ic('download')} Word</button>`}`;
+  $('#mnav').innerHTML=`<button class="btn ghost" data-nav="-1" ${S.step?'':'disabled'}>← <span class="lbl">Indietro</span></button><span class="ct">${S.step+1} / ${STEPS.length}</span>${S.step<STEPS.length-1?`<button class="btn" id="nextBtnM" data-nav="1">Avanti →</button>`:`<button class="btn sun" id="docBtn2">${ic('download')} Word</button>`}`;
   _wasDone=stepDone(st);glossify($('#main'));
   if(!om.length&&!st.report)refreshDyn();else{renderNav();updNext()}
   if(st.report)loadPhotos();
   save();
 }
-function updNext(){const st=STEPS[S.step],ok=stepDone(st);['#nextBtn','#nextBtnM'].forEach(id=>{const b=$(id);if(b){b.classList.toggle('locked',!ok);const nx=STEPS[S.step+1];b.innerHTML=ok?(id==='#nextBtn'&&nx?`Avanti: ${nx.t} →`:'Avanti →'):`${ic('lock')} Avanti`}});
+function updNext(){const st=STEPS[S.step],ok=stepDone(st);['#nextBtn','#nextBtnM'].forEach(id=>{const b=$(id);if(b){b.classList.toggle('locked',!ok);const nx=STEPS[S.step+1];b.innerHTML=ok?(nx?`<span>Avanti<span class="nxt">: ${nx.t}</span></span> →`:'Avanti →'):`${ic('lock')} Avanti`}});
   $('#prog').style.width=(STEPS.filter(stepDone).length/(STEPS.length-1)*100)+'%';
   if(ok&&!_wasDone&&!st.report&&st.tasks)celebrate();_wasDone=ok}
 function tutorHTML(g){const open=S.tipsOpen??(window.innerWidth>860);
@@ -131,15 +130,13 @@ function refreshDyn(){
   else if(st.tasks&&st.form)h+=`<div class="fsum">${ic('check')} Dati di questa fase inseriti <button class="btn sm ghost" data-fedit="1">${ic('pencil')} Modifica</button></div>`;
   if(st.tasks&&sc==='tasks'){const cur=st.tasks.findIndex(t=>!taskOk(t)),nd=st.tasks.filter(taskOk).length;
     h+=`<div class="card tasks"><div class="pdots" aria-label="Passi completati: ${nd} di ${st.tasks.length}">${st.tasks.map((x,j)=>`<i class="${taskOk(x)?'ok':j===cur?'on':''}"></i>`).join('')}<span>${cur<0?'Tutti i passi completati':`Passo ${cur+1} di ${st.tasks.length}`}</span></div>`;
-    const doneL=[],nextL=[];let curH='';
+    const doneL=[];let curH='';
     st.tasks.forEach((t,i)=>{if(i<cur||cur<0)doneL.push(doneTask(t));
-      else if(i===cur)curH=om.length?`<div class="task next">Prima completa i dati qui sopra: ${om.map(k=>NEED_NAMES[k]).join(', ')}.</div>`:blk||stepBad(st).length?`<div class="task next">Correggi il problema segnalato e poi riprendiamo da qui.</div>`:curTask(t,i,st.tasks.length);
-      else nextL.push({num:'un calcolo',cell:'una tabella',read:'una tabella',list:'una misura in commercio',pick:t.lampo?'una verifica rapida':'una domanda',prova:'una prova con numeri nuovi'}[t.kind])});
+      else if(i===cur)curH=om.length?`<div class="task next">Prima completa i dati qui sopra: ${om.map(k=>NEED_NAMES[k]).join(', ')}.</div>`:blk||stepBad(st).length?`<div class="task next">Correggi il problema segnalato e poi riprendiamo da qui.</div>`:curTask(t,i,st.tasks.length)});
     if(doneL.length)h+=`<details class="donegrp" ${S.doneOpen?'open':''}><summary>${ic('check')} ${doneL.length} ${doneL.length>1?'passi fatti':'passo fatto'} · rivedi</summary>${doneL.join('')}</details>`;
     h+=curH;
     h+='</div>';
-    if(tasksDone(st)&&st.mine&&!blk)h+=mineHTML(st);
-    if(tasksDone(st)&&st.extra&&!blk)h+=provaHTML(st.extra)}
+    if(tasksDone(st)&&st.mine&&!blk)h+=mineHTML(st)}
   const gv=st.gives&&!blk&&!om.length?safe(()=>st.gives(D),null):null;
   if(gv&&stepDone(st))h+=`<div class="result"><h4>${ic('check')} Risultato</h4><div class="rg">${gv.map(([a,b])=>`<div><small>${a}</small><b>${b}</b></div>`).join('')}</div></div>`;
   const ae=document.activeElement,aeSel=ae&&ae.dataset&&(ae.dataset.slot?`[data-slot="${ae.dataset.slot}"]`:ae.dataset.res?`[data-res="${ae.dataset.res}"]`:ae.dataset.mine?'[data-mine]':null);
@@ -149,8 +146,7 @@ function refreshDyn(){
   renderNav();updNext();save();
 }
 function doneTask(t){const s=S.tk[t.id]||{};let ans='';
-  if(t.kind==='prova'){const P=safe(()=>t.data(D),null);if(P)ans=`${xesc(symOf(t.base).replace(/[{}]/g,''))} → ${fmt(P.exp,2)} ${t.unit}`}
-  else if(t.kind==='pick'){const o=safe(()=>t.opts(D),[]).find(([v])=>String(v)===String(s.v));ans=o?o[1]:'';if(t.ok&&o)ans+=`<span class="okw">${t.ok(D)}</span>`}else if(t.show)ans=safe(()=>t.show(D),'');else if(t.kind==='list')ans=listPick(t)+' '+(t.unit||'');
+  if(t.kind==='pick'){const o=safe(()=>t.opts(D),[]).find(([v])=>String(v)===String(s.v));ans=o?o[1]:'';if(t.ok&&o)ans+=`<span class="okw">${t.ok(D)}</span>`}else if(t.show)ans=safe(()=>t.show(D),'');else if(t.kind==='list')ans=listPick(t)+' '+(t.unit||'');
   return `<div class="task done ${s.helped?'helped':''} ${t.lampo?'lampo':''}"><span class="ck">✔</span><div style="flex:1;min-width:0"><div>${strip(t.q(D))}</div>${ans?`<div class="ans">${ans}</div>`:''}${s.helped?'<div class="hl">svolto con il procedimento guidato: da ripetere sul quaderno</div>':''}${t.why&&!t.lampo?`<div class="whyd"><b>Perché</b> ${safe(()=>t.why(D),'')}</div>`:''}</div>${t.kind==='pick'||t.kind==='num'?`<button class="btn sm ghost" data-tundo="${t.id}">${t.kind==='num'?'Rifai':'Cambia'}</button>`:''}</div>`}
 function listPick(t){const thr=t.thr(D),L=t.list(D);return L.find(v=>v>=thr-1e-9)??L[L.length-1]}
 function tblFor(t){return TABLES[t.table](D,{rowOn:t.rowOn?t.rowOn(D):undefined,colOn:t.colOn?t.colOn(D):undefined})}
@@ -185,16 +181,11 @@ function curTask(t,i,n){const s=tkS(t.id);let body='';const miss=s.miss||0;
     if(stg===3)body+=`<div class="board" id="bd-${t.id}"></div>`}
   if(t.kind==='cell'||t.kind==='read')body=`<div class="tblwrap" id="tb-${t.id}" data-tclick="${t.id}">${tblFor(t)}</div><div class="narr ${s.msg?'no':''}" id="nr-${t.id}">${s.msg||'👆 Tocca tu la cella giusta nella tabella.'}</div><div class="tact">${showBtn('Mostrami come si fa')}</div>`;
   if(t.kind==='list')body=`<div class="chips" id="ls-${t.id}">${t.list(D).map(v=>`<button class="chipv" data-chip="${t.id}" data-v="${v}">${fmt(v,0)} ${t.unit||''}</button>`).join('')}</div><div class="narr ${s.msg?'no':''}" id="nr-${t.id}">${s.msg||`Valore da raggiungere: <b>${fmt(t.thr(D),1)} ${t.unit||''}</b>. Tocca la misura giusta.`}</div><div class="tact">${showBtn('Mostrami')}</div>`;
-  if(t.kind==='prova'){const P=t.data(D),tr=s.tries||0;body=`<div class="pdata">${P.out.map(([k,nm,n,dec])=>`<span><i class="sv">${k}</i> = <b>${fmt(n,dec)}</b><small>${nm}</small></span>`).join('')}</div>
-    <div class="resrow"><input class="resin ${s.rmsg?'err':''}" data-pres="${t.id}" inputmode="decimal" autocomplete="off" maxlength="14" value="${xesc(s.rv||'')}" placeholder="risultato"><span class="u">${t.unit}</span><button class="btn" data-chkprova="${t.id}">Controlla</button></div>
-    ${s.rmsg?`<div class="fb no">${s.rmsg}</div>`:''}${tr>=2?`<div class="fb help">Formula: <span class="mono">${symPlain(symOf(t.base))}</span></div>`:''}${tr>=4?`<div class="tact"><button class="btn sm ghost" data-psol="${t.id}">${ic('eye')} Mostrami la soluzione</button></div>`:''}`}
   if(t.kind==='pick'){const OP=t.correct?shuf(t.opts(D),t.id):t.opts(D);body=`<div class="opts ${t.lampo?'lampo':''}">${OP.map(([v,l,sm])=>`<button class="opt ${String(s.v)===String(v)?'sel':''}" data-topt="${t.id}" data-val="${xesc(v)}">${l}${sm?`<small>${sm}</small>`:''}</button>`).join('')}</div>`;
     if(s.v!=null&&!taskOk(t))body+=`<div class="fb no">${t.bad?t.bad(D):'Non è questa: riprova.'}</div>`;
     if(s.help&&t.help)body+=`<div class="fb help">${ic('bulb')} ${t.help(D)}</div>`;
     if(t.help)body+=`<div class="tact"><button class="btn sm ghost" data-thelp="${t.id}">${ic('bulb')} ${s.help?'Nascondi il suggerimento':'Suggerimento'}</button></div>`}
   return `<div class="task cur ${t.lampo?'lampo':''}" id="cur-${t.id}"><span class="tn">Passo ${i+1} di ${n}</span><div class="tq">${t.q(D)}</div>${body}</div>`}
-function provaHTML(t){const s=S.tk[t.id]||{},open=S.provaOpen||(s.tries&&!s.done);
-  return `<details class="card provad" ${open?'open':''}><summary>${ic('shuffle')} Allenamento facoltativo: la stessa formula con altri numeri${s.done?' <span class="okb">fatto</span>':''}</summary><p class="hint" style="margin:8px 0">Non serve per andare avanti: il tuo esercizio continua con “Avanti”. Fallo se vuoi esercitarti per la verifica.</p>${s.done?doneTask(t):curTask(t,0,1).replace(/<span class="tn">[^<]*<\/span>/,'')}</details>`}
 function guideHTML(st){const g=safe(()=>st.tutor(D),{msg:'',dove:'',perche:''});
   return `<div class="phhead"><b>Guida: ${st.t}</b><button class="tbtn" data-infoclose="1" aria-label="Chiudi">✕</button></div><div class="gbody">
   ${g.msg?`<p class="gmsg">${g.msg}</p>`:''}${g.dove?`<div class="tip dove"><b>Dove lo trovi</b>${g.dove}</div>`:''}${g.perche?`<div class="tip rag"><b>Perché</b>${g.perche}</div>`:''}
@@ -276,12 +267,7 @@ function finishTask(t,helped){const s=tkS(t.id);s.done=true;s.sig=sigOf(t);if(he
 
 // ---------- logica dei passi ----------
 function slotTol(v,dec){return Math.max(0.5*10**-dec,Math.abs(v)*0.005)}
-function checkProva(id){const t=findTask(id);if(!t)return;const s=tkS(id),v=parseNum(s.rv),P=t.data(D),exp=P.exp,b=t.base;
-  if(isNaN(v)){s.rmsg='Scrivi un numero, ad esempio 12,5.';refreshDyn();shake($('#cur-'+id));return}
-  const tol=Math.max(b.abs??0.05,(b.tol??0.01)*Math.abs(exp)*1.5);
-  if(Math.abs(v-exp)<=tol){delete s.rmsg;burst($('#cur-'+id),16);finishTask(t,false);return}
-  s.tries=(s.tries||0)+1;s.rmsg=s.tries===1?'Non torna. Scrivi prima la formula con le lettere, poi sostituisci i numeri nuovi.':s.tries<4?'Controlla la formula qui sotto e rifai il conto con calma.':'Rifai il conto passo per passo; se serve puoi vedere la soluzione.';refreshDyn();shake($('#cur-'+id))}
-function findTask(id){for(const s of STEPS){for(const t of (s.tasks||[]))if(t.id===id)return t;if(s.extra&&s.extra.id===id)return s.extra}return null}
+function findTask(id){for(const s of STEPS)for(const t of (s.tasks||[]))if(t.id===id)return t;return null}
 function checkSlots(id){const t=findTask(id);if(!t)return;const s=tkS(id),sl=t.slots(D);s.sok={};s.sm=s.sm||{};s.sv=s.sv||{};const bad=[];let mm='';
   for(const k of slotKeys(t)){const raw=s.sv[k],v=parseNum(raw),[val,dec]=sl[k];if(raw==null||String(raw).trim()===''){s.sok[k]=false;bad.push(k);continue}
     if(isNaN(v)){s.sok[k]=false;bad.push(k);s.sm[k]=(s.sm[k]||0)+1;continue}
@@ -381,12 +367,12 @@ document.addEventListener('change',async e=>{const t=e.target;
     if(k==='prov'){S.coef=null;if(S.prov&&PROVINCE[S.prov]){S.Tp=REGIONI[PROVINCE[S.prov].reg].p[S.prov];delete S.bad.Tp}else S.Tp=null}return render()}
   if(t.dataset.k&&t.type==='checkbox'){S[t.dataset.k]=t.checked;return refreshDyn()}
   if(t.dataset.k&&t.tagName==='INPUT'&&t.dataset.t!=='s'&&t.type!=='range'){clearTimeout(_inT);refreshDyn()}});
-document.addEventListener('toggle',e=>{const t=e.target;if(!t.classList)return;if(t.classList.contains('more')){S.tipsOpen=t.open;save()}if(t.classList.contains('paper')){S.paperOpen=t.open;save()}if(t.classList.contains('donegrp')){S.doneOpen=t.open;save()}if(t.classList.contains('testa')){S.testaOpen=t.open;save()}if(t.classList.contains('provad')){S.provaOpen=t.open;save()}},true);
+document.addEventListener('toggle',e=>{const t=e.target;if(!t.classList)return;if(t.classList.contains('more')){S.tipsOpen=t.open;save()}if(t.classList.contains('paper')){S.paperOpen=t.open;save()}if(t.classList.contains('donegrp')){S.doneOpen=t.open;save()}if(t.classList.contains('testa')){S.testaOpen=t.open;save()}},true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelector('.lbox')?.remove();document.body.classList.remove('phopen','infoopen','figopen');$('#nav').classList.remove('open');document.querySelector('.glpop')?.remove()}
   if(e.key==='Enter'&&e.target.tagName==='INPUT'){const t=e.target;
     if(t.dataset.slot){e.preventDefault();const all=[...document.querySelectorAll('input.slot')],i=all.indexOf(t);if(i<all.length-1)all[i+1].focus();else checkSlots(t.dataset.slot.split(':')[0]);return}
     if(t.dataset.res){e.preventDefault();checkRes(t.dataset.res);return}
-    if(t.dataset.pres){e.preventDefault();checkProva(t.dataset.pres);return}if(t.type!=='file')t.blur()}});
+    if(t.type!=='file')t.blur()}});
 document.addEventListener('click',e=>{
   const gl=e.target.closest('.gl');if(gl){glossPop(gl);return}
   if(e.target.closest('#tmini')){$('#nav').classList.toggle('open');return}
@@ -425,7 +411,6 @@ document.addEventListener('click',e=>{
   if(b.dataset.avvio){const st=STEPS.find(x=>x.id===b.dataset.avvio),ta=document.querySelector('[data-mine]');if(st&&ta){const add=st.mine.avvio.join(' ');ta.value=(ta.value.trim()?ta.value.trim()+' ':'')+add;ta.dispatchEvent(new Event('input',{bubbles:true}));ta.focus();const i=ta.value.indexOf('___');if(i>=0)ta.setSelectionRange(i,i+3)}return}
   if(b.dataset.chkslots)return checkSlots(b.dataset.chkslots);
   if(b.dataset.chkres)return checkRes(b.dataset.chkres);
-  if(b.dataset.chkprova)return checkProva(b.dataset.chkprova);
   if(b.dataset.psol){const t=findTask(b.dataset.psol);if(t){const s=tkS(t.id);s.helped=true;finishTask(t,true)}return}
   if(b.dataset.showcalc){const id=b.dataset.showcalc,t=findTask(id),s=tkS(id);if(!t)return;s.stg=3;s.helped=true;refreshDyn();lockRun(async()=>{await animCalc($('#bd-'+id),strip(symHTML(t,'val')),t.show(D));await sleep(T_(800));finishTask(t,true)});return}
   if(b.dataset.show){const id=b.dataset.show,t=findTask(id);if(!t)return;lockRun(async()=>{if(t.kind==='list')await animList(t);else await animScan(t);finishTask(t,true)});return}

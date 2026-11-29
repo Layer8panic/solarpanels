@@ -310,16 +310,6 @@ const MINEQ={
  schemi:[['Cosa confronta la centralina?',t=>has(t,'sond','temperatur')],['Con quale ΔT parte la pompa?',(t,D)=>nb(t,D.dton)],['Cosa succede in caso di surriscaldamento?',t=>has(t,'surriscald','stagnaz')],['Quali componenti proteggono l’impianto?',t=>has(t,'valvol')&&has(t,'vaso')]]};
 for(const st of STEPS)if(MINEQ[st.id]&&st.mine)st.mine.ask=MINEQ[st.id];
 
-// ===================== PROVA CON NUMERI NUOVI: la stessa formula con dati diversi, senza aiuti =====================
-const PROVA={numero:'n3',tubi:'g1',isola:'i6',pompa:'h2',scamb:'q1',vaso:'v4',serb:'s1'};
-function evalSym(sym,vals){let e=sym.slice(sym.indexOf('=')+1).replace(/\{(\w+)\}/g,(m,k)=>'('+vals[k]+')').replace(/×/g,'*').replace(/−/g,'-').replace(/²/g,'**2').replace(/(\d),(\d)/g,'$1.$2');return Function('return '+e)()}
-for(const st of STEPS){const id=PROVA[st.id];if(!id)continue;const base=st.tasks.find(t=>t.id===id);if(!base)continue;
-  st.extra=({id:'P_'+st.id,kind:'prova',base,unit:base.unit,
-   data:D=>{const sl=base.slots(D),R=rngFrom(hashStr(seedStr()+'#prova'+st.id)),keys=slotKeys(base),vals={},out=[];
-     for(const k of keys){const [v,dec]=sl[k];let n=v*(0.65+0.7*R());n=dec===0?Math.max(1,Math.round(n)):+n.toFixed(dec);if(n===v)n=+(dec===0?v+1:v*1.1).toFixed(dec);vals[k]=n;out.push([k,sl[k][2],n,dec])}
-     return {vals,out,exp:evalSym(symOf(base),vals)}},
-   q:()=>'Stessa formula, numeri di un altro impianto. Scrivi la formula sul quaderno, poi il risultato.'})}
-
 // ===================== NUMERI GIÀ TROVATI E TRUCCHI PER RICORDARE LE FORMULE =====================
 const NUMS=[
  ['casa',null,'Superficie abitata A',D=>D.A,0,'m²'],
