@@ -91,7 +91,7 @@ function whyNotDone(st){const om=ownMissing(st);if(om.length){const wr=om.filter
 // ---------- render ----------
 let _wasDone=false,_lastCur='',_lastFig='',_dir=1;
 function render(){
-  TH=makeTheme();D=compute();revalidate();S.step=clamp(S.step,0,STEPS.length-1);if(S.step>firstOpen())S.step=firstOpen();
+  TH=makeTheme();D=compute();revalidate();S.step=clamp(S.step,0,STEPS.length-1);
   const st=STEPS[S.step];if(!ownMissing(st).length&&!stepBad(st).length)S.seen[st.id]=1;
   $('#varN').textContent=(S.variant||0)+1;$('#sub').textContent=`Fase ${S.step+1} di ${STEPS.length} · ${st.t}`;
   const om=otherMissing(st),g=safe(()=>st.tutor(D),{msg:'',dove:'',perche:''});
@@ -110,7 +110,7 @@ function render(){
   if(st.report)loadPhotos();
   save();
 }
-function updNext(){const st=STEPS[S.step],ok=stepDone(st);['#nextBtn','#nextBtnM'].forEach(id=>{const b=$(id);if(b){b.classList.toggle('locked',!ok);const nx=STEPS[S.step+1];b.innerHTML=ok?(nx?`<span>Avanti<span class="nxt">: ${nx.t}</span></span> →`:'Avanti →'):`${ic('lock')} Avanti`}});
+function updNext(){const st=STEPS[S.step],ok=stepDone(st);['#nextBtn','#nextBtnM'].forEach(id=>{const b=$(id);if(b){b.classList.remove('locked');const nx=STEPS[S.step+1];b.innerHTML=nx?`<span>Avanti<span class="nxt">: ${nx.t}</span></span> →`:'Avanti →'}});
   $('#prog').style.width=(STEPS.filter(stepDone).length/(STEPS.length-1)*100)+'%';
   if(ok&&!_wasDone&&!st.report&&st.tasks)celebrate();_wasDone=ok}
 function tutorHTML(g){const open=S.tipsOpen??(window.innerWidth>860);
@@ -212,14 +212,13 @@ function drawPanel(name){const G=DRAW[name],k=clamp(S.dstep[name]||0,0,G.steps.l
   <div class="dnav"><button class="btn sm ghost" data-dstep="${name}" data-d="-1" ${k?'':'disabled'}>← Indietro</button><span class="dots">${G.steps.map((_,j)=>`<i class="${j<=k?'on':''}"></i>`).join('')}</span><button class="btn sm" data-dstep="${name}" data-d="1" ${k<G.steps.length-1?'':'disabled'}>Avanti →</button></div>
   <p class="hint">${G.tip}</p></div>`}
 function renderNav(){let h='',g='';const fo=firstOpen();
-  STEPS.forEach((s,i)=>{if(s.grp!==g){g=s.grp;h+=`<div class="g">${g}</div>`}const dn=stepDone(s),lock=i>fo;
+  STEPS.forEach((s,i)=>{if(s.grp!==g){g=s.grp;h+=`<div class="g">${g}</div>`}const dn=stepDone(s),lock=false;
     h+=`<button class="${i===S.step?'cur':''} ${dn?'done':''} ${lock?'lock':''}" data-go="${i}"><span class="d">${lock?ic('lock'):dn&&i!==S.step?ic('check'):i+1}</span>${s.t}</button>`});
   const rows=[];STEPS.forEach(s=>{if(s.gives&&stepDone(s))safe(()=>s.gives(D),[]).forEach(r=>rows.push(r))});
   if(rows.length)h+=`<div class="qnb"><h5>Riepilogo del progetto</h5>${rows.slice(0,30).map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('')}</div>`;
   h+=`<div class="qnb"><button data-reset="1"><span class="d">${ic('undo')}</span>Nuovo progetto</button></div>`;
   const ph=$('#phases');if(ph)ph.innerHTML=`<div class="phhead"><b>Le fasi del progetto</b><button class="tbtn" data-phclose="1" aria-label="Chiudi">✕</button></div><div class="nav">${h}</div>`;safe(()=>tutorObserve())}
 function go(i,fromPop){if(RUNNING)return;i=clamp(i|0,0,STEPS.length-1);const fo=firstOpen();
-  if(i>fo){const st=STEPS[fo];toast(fo===S.step?whyNotDone(st):`Prima completa la fase ${fo+1}: ${st.t}`);if(fo!==S.step)i=fo;else return}
   _dir=i>=S.step?1:-1;document.documentElement.dataset.dir=_dir>0?'fwd':'back';const doIt=()=>{S.step=i;_lastCur='';_lastFig='';render()};
   if(document.startViewTransition&&!RM&&i!==S.step)document.startViewTransition(doIt);else doIt();if(!fromPop)try{history.pushState({s:i},'','#fase-'+(i+1))}catch(e){}
   window.scrollTo({top:0,behavior:RM?'auto':'smooth'});document.body.classList.remove('infoopen','figopen');$('#nav').classList.remove('open');document.body.classList.remove('phopen')}
@@ -317,9 +316,9 @@ function readPhoto(file){return new Promise((res,rej)=>{if(!file||!/^image\//.te
 function reportUI(){const L=makeLayout(),todo=STEPS.filter(s=>!s.report&&!stepDone(s)),ok=!todo.length;const helped=Object.values(S.tk).filter(s=>s&&s.helped).length;
   return `<div class="rep">${STEPS[S.step].scheda?testaHTML(STEPS[S.step]):''}<div class="card"><h4 style="margin-top:0">Copertina</h4><div class="g2">${txt('nome','Nome')}${txt('cognome','Cognome')}</div><div class="g2">${txt('classe','Classe')}${txt('docente','Docente di riferimento')}</div>
    <h4>Fasi completate</h4><ul class="checklist">${STEPS.filter(s=>!s.report).map(s=>`<li><i style="color:${stepDone(s)?'#14965c':'#d98a0b'}">${stepDone(s)?'✔':'•'}</i><span>${s.t}</span></li>`).join('')}</ul>
-   ${ok?'<div class="note green">Tutte le fasi sono fatte: la relazione è pronta.</div>':`<div class="note red">Mancano ${todo.length} fasi: torna a “${todo[0].t}”.</div>`}
+   ${ok?'<div class="note green">Tutte le fasi sono fatte: la relazione è pronta.</div>':`<div class="note">${todo.length>1?`Mancano ${todo.length} fasi`:'Manca una fase'} (la prima è “${todo[0].t}”). Puoi scaricare lo stesso: quelle parti della relazione resteranno incomplete.</div>`}
    ${helped?`<div class="note">In ${helped} passi hai visto il procedimento guidato: ripassali sul quaderno con la scheda di allenamento.</div>`:''}
-   <div class="opts" style="margin-top:14px"><button class="btn sun" id="docBtn" ${ok?'':'disabled'}>${ic('download')} Scarica la relazione Word</button><button class="btn" id="trainBtn" ${ok?'':'disabled'}>${ic('pencil')} Scheda di allenamento</button><button class="btn ghost" id="varBtn2">${ic('shuffle')} Nuova versione</button></div>
+   <div class="opts" style="margin-top:14px"><button class="btn sun" id="docBtn">${ic('download')} Scarica la relazione Word</button><button class="btn" id="trainBtn">${ic('pencil')} Scheda di allenamento</button><button class="btn ghost" id="varBtn2">${ic('shuffle')} Nuova versione</button></div>
    <p class="hint">Versione ${(S.variant||0)+1} · impaginazione: ${layoutName(L)}. La scheda di allenamento ha i tuoi calcoli da rifare a mano e un esercizio nuovo con le soluzioni in fondo: ogni volta che la scarichi i numeri cambiano.</p></div>
    <div class="card"><h4 style="margin-top:0">I tuoi disegni a mano (obbligatori)</h4><p class="hint" style="margin-top:0">Esegui i due disegni sul quaderno seguendo il “Disegno guidato” (fasi “L’isolante” e “Centrale termica”), fotografali e caricali. Senza le due foto la relazione non si scarica: entrano nella relazione accanto ai disegni dell’app.</p>
    <div class="g2">${Object.keys(PH).map(k=>`<div class="phbox"><b>${PH[k]}</b><div id="ph_${k}">${photoInner(k)}</div></div>`).join('')}</div></div>
@@ -329,12 +328,11 @@ function reportUI(){const L=makeLayout(),todo=STEPS.filter(s=>!s.report&&!stepDo
 function fileBase(){const nm=`${S.cognome}_${S.nome}`.trim().replace(/\s+/g,'_').replace(/[^\wÀ-ÿ_-]/g,'');return nm&&nm!=='_'?'_'+nm:''}
 async function withBusy(msg,fn){if(BUSY)return;BUSY=true;const bx=document.createElement('div');bx.className='busy';bx.innerHTML=`<div class="bx"><div class="spinner"></div><div id="bmsg">${msg}</div></div>`;document.body.appendChild(bx);
   try{await fn(m=>{const e=$('#bmsg');if(e)e.textContent=m})}catch(e){console.error(e);toast('Non sono riuscito a creare il file. Riprova; se succede ancora, ricarica la pagina.')}bx.remove();BUSY=false}
-function readyForFiles(ph=true){if(STEPS.some(s=>!s.report&&!stepDone(s))){toast('Completa tutte le fasi prima di scaricare.');return false}
-  if(nameErr(S.nome)||nameErr(S.cognome)||!String(S.nome||'').trim()||!String(S.cognome||'').trim()){toast('Controlla nome e cognome.');return false}
-  if(ph&&!window.__skipPhotos&&Object.keys(PH).some(k=>!PHOTOS[k])){toast('Carica le foto dei due disegni fatti a mano: servono per la relazione.');document.querySelector('.phbox')?.scrollIntoView({block:'center',behavior:'smooth'});return false}return true}
+function readyForFiles(){if(isNull(S.A)||!S.prov){toast('Per scrivere la relazione servono almeno la superficie abitata e la provincia (fase “L’edificio e la località”).');return false}return true}
+function filesNote(ph=true){const m=[];const n=STEPS.filter(s=>!s.report&&!stepDone(s)).length;if(n)m.push(`${n} ${n>1?'fasi non finite':'fase non finita'}`);if(ph&&Object.keys(PH).some(k=>!PHOTOS[k]))m.push('le foto dei disegni');return m.length?' Mancano ancora: '+m.join(' e ')+'.':''}
 async function exportDocx(){if(!readyForFiles())return;await loadPhotos();
-  await withBusy('Preparo la relazione…',async pr=>{const doc=await buildReport();const blob=await buildDocx(doc,pr);window.__lastDocx=blob;download(blob,`Progetto_impianto_solare${fileBase()}_v${(S.variant||0)+1}.docx`);toast('Relazione pronta: la trovi nei download.')})}
-async function exportTrain(){if(!readyForFiles(false))return;S.train=(S.train||0)+1;save();
+  await withBusy('Preparo la relazione…',async pr=>{const doc=await buildReport();const blob=await buildDocx(doc,pr);window.__lastDocx=blob;download(blob,`Progetto_impianto_solare${fileBase()}_v${(S.variant||0)+1}.docx`);toast('Relazione pronta: la trovi nei download.'+filesNote())})}
+async function exportTrain(){if(!readyForFiles())return;S.train=(S.train||0)+1;save();
   await withBusy('Preparo la scheda di allenamento…',async pr=>{const doc=buildTraining();const blob=await buildDocx(doc,pr);window.__lastTrain=blob;download(blob,`Scheda_allenamento${fileBase()}_${S.train}.docx`);toast('Scheda pronta: stampala e rifai i conti a mano.')})}
 
 // ---------- eventi ----------
@@ -398,7 +396,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.reset){if(confirm('Vuoi iniziare un progetto nuovo? I dati e i passi fatti verranno cancellati (nome e classe restano).')){const keep={nome:S.nome,cognome:S.cognome,classe:S.classe,docente:S.docente,seen:{copertina:1}};S=Object.assign(fresh(),keep);saveNow();go(1)}return}
   if(b.dataset.go!=null)return go(+b.dataset.go);
   if(b.dataset.goid){const i=STEPS.findIndex(s=>s.id===b.dataset.goid);if(i>=0)go(i);return}
-  if(b.dataset.nav){const n=+b.dataset.nav;if(n>0&&!stepDone(STEPS[S.step])){toast(whyNotDone(STEPS[S.step]));const c=document.querySelector('input.err,.task.cur,.mine textarea,.miss');if(c)try{c.scrollIntoView({block:'center',behavior:'smooth'})}catch(er){}shake(c);return}return go(S.step+n)}
+  if(b.dataset.nav){const n=+b.dataset.nav;if(n>0&&!stepDone(STEPS[S.step]))toast('Questa fase non è ancora finita: puoi tornarci quando vuoi dal menu Fasi.');return go(S.step+n)}
   if(b.id==='docBtn'||b.id==='docBtn2')return exportDocx();
   if(b.id==='trainBtn')return exportTrain();
   if(b.dataset.phdel){const k=b.dataset.phdel;PHOTOS[k]=null;idbSet('ph_'+k,null).catch(()=>{});const el=$('#ph_'+k);if(el)el.innerHTML=photoInner(k);return}
@@ -424,7 +422,6 @@ document.addEventListener('click',e=>{
   if(b.dataset.set){const k=b.dataset.set;let v=b.dataset.val;if(v!==''&&!isNaN(+v))v=+v;S[k]=v;if(k==='roof'){S.roofW=null;S.roofL=null;delete S.bad.roofW;delete S.bad.roofL;delete S.bad.tilt}if(k==='pan'&&v!=='custom')Object.keys(VALID_CP).forEach(x=>delete S.bad['cp_'+x]);return render()}
 });
 window.addEventListener('popstate',e=>{const i=e.state&&Number.isInteger(e.state.s)?e.state.s:0;go(i,true)});
-window.addEventListener('storage',e=>{if(e.key===KEY&&e.newValue&&!RUNNING&&e.oldValue&&e.newValue!==e.oldValue&&e.newValue!==safe(()=>JSON.stringify(S),'')){S=loadState();render();toast('Il progetto è stato aggiornato da un’altra scheda.')}});
 window.addEventListener('pagehide',saveNow);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveNow()});
 window.addEventListener('error',e=>{console.error(e);toastOnce('Qualcosa non ha funzionato: ricarica la pagina, i tuoi dati sono salvati.')});
 window.addEventListener('unhandledrejection',e=>{console.error(e.reason)});

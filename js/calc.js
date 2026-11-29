@@ -22,7 +22,7 @@ function fitOptions(D){const so=S.orient,sr=S.rows,out=[];
   return out}
 function fitAdvice(D){const f=fitOptions(D),same=f.filter(x=>x.o===S.orient),oth=f.filter(x=>x.o!==S.orient),nm=o=>o==='V'?'verticale':'orizzontale',fl=r=>r===1?'una fila':r+' file';
   if(same.length)return {txt:`Prova con <b>${fl(same[0].r)}</b>.`,btn:''};
-  if(oth.length)return {txt:`In ${nm(S.orient)} non ci stanno con nessun numero di file. In <b>${nm(oth[0].o)}</b> su ${fl(oth[0].r)} ci stanno tutti.`,btn:`<button class="btn sm" data-fixorient="${oth[0].o}">${ic('undo')} Monta in ${nm(oth[0].o)}</button>`};
+  if(oth.length)return {txt:`In ${nm(S.orient)} non ci stanno in nessun numero di file. In <b>${nm(oth[0].o)}</b> su ${fl(oth[0].r)} ci stanno tutti.`,btn:`<button class="btn sm" data-fixorient="${oth[0].o}">${ic('undo')} Monta in ${nm(oth[0].o)}</button>`};
   return {txt:`Il tetto (${f1(D.roofW)} × ${f1(D.roofL)} m) è troppo piccolo per ${D.N} pannelli${S.camino?' con il camino':''}. Torna alla fase “Il tetto” e controlla le misure della falda${S.camino?' o togli il camino se non c’è':''}.`,btn:`<button class="btn sm" data-goid="tetto">← Vai a “Il tetto”</button>`}}
 function compute(){
   const D={},pv=PROVINCE[S.prov];D.TpSug=pv?REGIONI[pv.reg].p[S.prov]:null;D.Tp=isNull(S.Tp)?null:+S.Tp;

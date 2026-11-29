@@ -30,16 +30,16 @@ const INS_L = [0.030,0.032,0.034,0.036,0.038,0.040,0.042,0.044,0.046,0.048,0.050
 const INS_C = ['< 20','20–39','40–59','60–79','80–99','≥ 100'];
 const INS_T = [[13,19,26,33,37,40],[14,21,29,36,40,44],[15,23,31,39,44,48],[17,25,34,43,47,52],[18,28,37,46,51,56],[20,30,40,50,55,60],[22,32,43,54,59,64],[24,35,46,58,63,69],[26,38,50,62,68,74],[28,41,54,66,72,79],[30,44,58,71,77,84]];
 const INS_MAT = {
-  nbr:{n:'Gomma nitrilica (NBR)',l:0.035,tmax:105,d:'Scelta della traccia. Ottima flessibilità, ma regge ~105 °C: va bene sui tratti interni lontani dai collettori.'},
-  epdm:{n:'EPDM alta temperatura',l:0.040,tmax:175,d:'Specifico per il solare: resiste a 150–175 °C, adatto vicino ai collettori dove si arriva in stagnazione.'},
-  lana:{n:'Lana di roccia + lamierino',l:0.040,tmax:250,d:'Resiste a temperature altissime, richiede rivestimento rigido (alluminio) per esterno.'},
-  pu:{n:'Poliuretano espanso',l:0.030,tmax:110,d:'Molto isolante, ma limite termico basso per il circuito solare.'}
+  nbr:{n:'Gomma nitrilica (NBR)',l:0.035,tmax:105,d:'È la scelta più comune: molto flessibile, ma regge circa 105 °C. Va bene sui tratti interni, lontano dai collettori.'},
+  epdm:{n:'EPDM alta temperatura',l:0.040,tmax:175,d:'Specifico per il solare: resiste a 150–175 °C ed è adatto vicino ai collettori, dove in stagnazione le temperature sono altissime.'},
+  lana:{n:'Lana di roccia + lamierino',l:0.040,tmax:250,d:'Resiste a temperature altissime; all’esterno richiede un rivestimento rigido (alluminio).'},
+  pu:{n:'Poliuretano espanso',l:0.030,tmax:110,d:'Isola molto bene, ma non regge le temperature del circuito solare.'}
 };
 const INS_POS = {
-  est:{n:'All’esterno (tetto, sottotetto freddo)',k:1,d:'Spessore pieno + protezione da UV, acqua e animali (lamiera zincata o alluminio).'},
+  est:{n:'All’esterno (tetto, sottotetto freddo)',k:1,d:'Spessore pieno, con una protezione da raggi UV, acqua e animali (lamiera zincata o alluminio).'},
   loc:{n:'In locali non riscaldati',k:1,d:'Spessore pieno della tabella.'},
   mont:{n:'Montanti verticali entro l’isolamento dell’edificio',k:0.5,d:'Spessore × 0,5 (nota tabella DPR 412).'},
-  corr:{n:'Correnti in strutture interne non affacciate all’esterno',k:0.3,d:'Spessore × 0,3 (nota tabella DPR 412).'}
+  corr:{n:'Tubi in strutture interne, non affacciate all’esterno',k:0.3,d:'Spessore × 0,3 (nota tabella DPR 412).'}
 };
 const INS_COMM = [6,9,13,19,25,32,40,50,60,70,80];
 const GLYCOL = [{p:30,t:-13,rho:1.029},{p:40,t:-21,rho:1.037},{p:50,t:-32,rho:1.045}];
