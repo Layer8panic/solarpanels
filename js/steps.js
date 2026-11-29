@@ -10,7 +10,7 @@ const STEPS=[
  tutor:D=>({msg:'Il percorso guida il progetto fase per fase fino alla relazione Word in <b>11 punti</b>. Per ogni dato è indicata la fonte e per ogni calcolo il procedimento.<br>Per iniziare inserisci <b>nome e cognome</b> per la copertina.',dove:'Classe e docente sono già inseriti e si possono modificare.',perche:'Nome e cognome rendono unica la relazione: impaginazione, frasi e disegni cambiano da un alunno all’altro, mentre numeri e formule restano corretti.'}),
  form:D=>`<img class="logo-img" alt="I.I.S.S. Archimede" src="./assets/logo.png" style="margin-bottom:12px"><div class="g2">${txt('nome','Nome')}${txt('cognome','Cognome')}</div><div class="g2">${txt('classe','Classe')}${txt('docente','Docente di riferimento')}</div>`,
  need:['nome','cognome'],
- figs:[{n:'L’impianto da progettare',f:D=>figImpianto(D,{mini:true})}]},
+ figs:[{n:'L’edificio',f:D=>sceneHouse(D,{cut:false,dims:false,L:true,noPanels:true})}]},
 
 {id:'consegna',grp:'Dati dell’esercizio',t:'La consegna',
  tutor:D=>({msg:'La relazione si apre con la <b>consegna</b>, cioè il testo dell’esercizio dato dal docente. Se ce l’hai, trascrivila. Se non ce l’hai, scrivi tu una breve <b>presentazione del progetto</b>: ti guido frase per frase.',
@@ -33,7 +33,7 @@ const STEPS=[
  form:D=>`<div class="g2"><div>${sel('dir','Esposizione della falda',Object.keys(DIR_AZ).map(k=>[k,k]))}<div class="sug">direzione verso cui guarda la falda su cui vanno i pannelli (punto cardinale)</div></div><div>${numf('tilt','Inclinazione della falda','°',5,70,1,'angolo in gradi tra la falda e il piano orizzontale (il pavimento)')}</div></div>`,
  need:['tilt'],
  gives:D=>[['Esposizione',S.dir],['Inclinazione',D.tilt+'°']],
- figs:[{n:'L’edificio in 3D',f:D=>sceneHouse(D,{cut:false,dims:true,L:true})},{n:'Il sole sulla falda',f:D=>figSun3(D,true)}]},
+ figs:[{n:'L’edificio in 3D',f:D=>sceneHouse(D,{cut:false,dims:true,L:true,noPanels:true})},{n:'Il sole sulla falda',f:D=>figSun3(D,true)}]},
 
 {id:'pannello',grp:'Dati dell’esercizio',t:'Il pannello',
  tutor:D=>({msg:'Scegli il pannello. Dalla scheda tecnica servono <b>quattro dati</b>, evidenziati qui sotto.',
@@ -67,7 +67,7 @@ const STEPS=[
  paper:D=>['Scrivere A (dalla consegna), la zona climatica e Ap (scheda tecnica).','Nella tabella dei coefficienti: riga della zona, colonna dell’impianto. Scegliere c nell’intervallo.',`S = c × A / 10. Con i dati del progetto: S = ${f2(D.coef)} × ${f0(D.A)} / 10.`,'N = S / Ap, arrotondato per eccesso.','Controllo: N × Ap deve risultare di poco superiore a S.'],
  mine:{q:'Descrivi con parole tue come hai trovato il numero di pannelli: quale tabella hai usato e perché hai arrotondato in quel modo.',start:'Per trovare il numero di pannelli ho usato '},
  gives:D=>[['Superficie necessaria',f2(D.Sreq)+' m²'],['Pannelli',D.N],['Superficie installata',f2(D.Snet)+' m²']],
- figs:[{n:'Tabella dei coefficienti',f:D=>figCoef(D,!done('n3'))},{n:'Dai m² ai pannelli',f:D=>done('n4')?figTiles(D.Sreq,D.N,D.Aref):figCoef(D,true)},{n:'I pannelli sul tetto',f:D=>sceneHouse(D,{cut:false,dims:false,L:true})}]},
+ figs:[{n:'Tabella dei coefficienti',f:D=>figCoef(D,!done('n3'))},{n:'Dai m² ai pannelli',f:D=>done('n4')?figTiles(D.Sreq,D.N,D.Aref):figCoef(D,true)},{n:'I pannelli sul tetto',f:D=>sceneHouse(D,{cut:false,dims:false,L:true,noPanels:!done('n4'),place:done('n4')})}]},
 
 // ---------- PUNTO 2 (tubi) ----------
 {id:'tubi',grp:'2 · Tubi e isolamento',block:D=>D.pipeOver?`La portata (${f0(D.G)} l/h) supera quella dei tubi della Tab. 7A: controlla la superficie inserita.`:'',t:'Il tubo · Tab. 7A',need:['A','prov','Lone'],

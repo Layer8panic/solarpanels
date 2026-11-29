@@ -67,15 +67,15 @@ function sceneHouse(D,o={}){
   if(S.camino!==false&&!flat){const cu=TH.chimney==='left'?0.12:0.86,cv=0.62,P=(u,v)=>[E1[0]+u*(E2[0]-E1[0])+v*(R1[0]-E1[0]),E1[1]+v*(R1[1]-E1[1])],p=P(cu,cv);
     b+=`<rect x="${p[0]-12}" y="${p[1]-46}" width="24" height="50" fill="${shade(TH.wall2,-.15)}" stroke="#6d5f48"/><rect x="${p[0]-15}" y="${p[1]-52}" width="30" height="8" fill="#6d5f48"/>`}
   // pannelli sulla falda
-  const N=D.N||4,Ly=D.layout,rows=Ly?Ly.rows:1,per=Ly?Ly.per:N,frame=TH.frame;
+  const N=D.N||4,panelsPts=[];if(!o.noPanels){const Ly=D.layout,rows=Ly?Ly.rows:1,per=Ly?Ly.per:N,frame=TH.frame;
   const pwR=(S.orient==='O'?D.P.lung:D.P.larg)/1000,phR=(S.orient==='O'?D.P.larg:D.P.lung)/1000;
   const rw=D.roofW||10,rl=D.roofL||5,wu=clamp(pwR/rw,0.03,0.25),hv=clamp(phR/rl,0.12,0.6),gapu=0.008,gapv=0.04;
-  const totU=per*wu+(per-1)*gapu,u0=TH.chimney==='left'?0.86-totU:0.14,v0=0.12;let k=0;const panelsPts=[];
+  const totU=per*wu+(per-1)*gapu,u0=TH.chimney==='left'?0.86-totU:0.14,v0=0.12;let k=0;
   for(let r=0;r<rows;r++){for(let c=0;c<per&&k<N;c++,k++){
     let pts;if(flat){const bx=x0+40+c*((x1-x0-80)/Math.max(per,1)),by=yT-6+r*(-24),w=(x1-x0-100)/Math.max(per,1)*0.8;pts=[[bx,by],[bx+w,by],[bx+w+18,by-34],[bx+18,by-34]];}
     else{const u=u0+c*(wu+gapu),v=v0+r*(hv+gapv),P=(uu,vv)=>[E1[0]+uu*(E2[0]-E1[0])+vv*(R1[0]-E1[0]),E1[1]+vv*(R1[1]-E1[1])];pts=[P(u,v),P(u+wu,v),P(u+wu,v+hv),P(u,v+hv)];}
-    panelsPts.push(pts);b+=panelPoly(pts,id,frame);}}
-  if(L&&!flat)b+=`<g class="pulse" opacity=".35">${panelsPts.map(p=>`<polygon points="${P2(p)}" fill="#bfe1ff"/>`).join('')}</g>`;
+    panelsPts.push(pts);b+=o.place?`<g class="pdrop" style="animation-delay:${(.4+k*.45).toFixed(2)}s">${panelPoly(pts,id,frame)}</g>`:panelPoly(pts,id,frame);}}
+  if(L&&!flat&&!o.place)b+=`<g class="pulse" opacity=".35">${panelsPts.map(p=>`<polygon points="${P2(p)}" fill="#bfe1ff"/>`).join('')}</g>`;}
   // finestre e porta (se non sezione)
   if(!cut){for(let p=0;p<piani;p++)for(let i=0;i<TH.windows+1;i++){const wx=x0+40+i*((x1-x0-80)/(TH.windows+0.6)),wh=Math.min(40,fh*.55),wy=yB-p*fh-fh/2-wh/2-(p?0:8);if(!p&&TH.door&&Math.abs(wx+17-(x0+x1)/2)<46)continue;b+=`<rect x="${wx}" y="${wy}" width="34" height="${wh}" fill="#cfe5f7" stroke="#55606f" stroke-width="2"/><line x1="${wx+17}" y1="${wy}" x2="${wx+17}" y2="${wy+wh}" stroke="#55606f"/>`}
     if(TH.door)b+=`<rect x="${(x0+x1)/2-20}" y="${yB-64}" width="40" height="64" fill="#8b5e3c" stroke="#5c3b22"/>`;
@@ -104,7 +104,7 @@ function sceneHouse(D,o={}){
     lab+=lead(hx,fl-26,hx-40,B2-14)+Lbl(hx-60,B2,'Scambiatore di calore',{f:'sh'+id,s:11});
     lab+=Lbl(x0-60,B1,'Utenze ACS',{f:'sh'+id,s:11})+lead(x1-80,fl-20,x1-40,B2-14)+Lbl(x1-40,B2,'Riscaldamento a pavimento',{f:'sh'+id,s:11});
   }
-  if(panelsPts.length){const p=panelsPts[Math.floor(panelsPts.length/2)][3];lab+=lead(p[0],p[1],p[0]-40,p[1]-56)+Lbl(p[0]-40,p[1]-62,`${N} pannelli ${D.P.n.replace('Pannello dalla scheda tecnica','solari termici')}`,{f:'sh'+id})}
+  if(panelsPts.length){const p=panelsPts[Math.floor(panelsPts.length/2)][3];const lb=lead(p[0],p[1],p[0]-40,p[1]-56)+Lbl(p[0]-40,p[1]-62,`${N} pannelli ${D.P.n.replace('Pannello dalla scheda tecnica','solari termici')}`,{f:'sh'+id});lab+=o.place?`<g class="pfade" style="animation-delay:${(.6+panelsPts.length*.45).toFixed(2)}s">${lb}</g>`:lb}
   // quote
   if(dims&&!flat){
     const off=20,a=[E1[0],E1[1]+off],c2=[E2[0],E2[1]+off];

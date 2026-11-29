@@ -90,7 +90,7 @@ function whyNotDone(st){const om=ownMissing(st);if(om.length){const wr=om.filter
 
 // ---------- render ----------
 let _wasDone=false,_lastCur='',_lastFig='',_dir=1;
-function render(){
+function render(){_lastFig='';
   TH=makeTheme();D=compute();revalidate();S.step=clamp(S.step,0,STEPS.length-1);
   const st=STEPS[S.step];if(!ownMissing(st).length&&!stepBad(st).length)S.seen[st.id]=1;
   $('#varN').textContent=(S.variant||0)+1;$('#sub').textContent=`Fase ${S.step+1} di ${STEPS.length} · ${st.t}`;
@@ -110,9 +110,25 @@ function render(){
   if(st.report)loadPhotos();
   save();
 }
-function updNext(){const st=STEPS[S.step],ok=stepDone(st);['#nextBtn','#nextBtnM'].forEach(id=>{const b=$(id);if(b){b.classList.remove('locked');const nx=STEPS[S.step+1];b.innerHTML=nx?`<span>Avanti<span class="nxt">: ${nx.t}</span></span> →`:'Avanti →'}});
+function updNext(){const st=STEPS[S.step],ok=stepDone(st)||!!st.report,warn=!ok&&S.skipWarn===S.step;['#nextBtn','#nextBtnM'].forEach(id=>{const b=$(id);if(b){b.classList.remove('locked');b.classList.toggle('soft',!ok);b.classList.toggle('ready',ok);const nx=STEPS[S.step+1];b.innerHTML=warn?'<span>Salta questa fase</span> →':nx?`<span>Avanti<span class="nxt">: ${nx.t}</span></span> →`:'Avanti →'}});
+  requestAnimationFrame(markAttn);
   $('#prog').style.width=(STEPS.filter(stepDone).length/(STEPS.length-1)*100)+'%';
   if(ok&&!_wasDone&&!st.report&&st.tasks)celebrate();_wasDone=ok}
+// guida visiva: un solo elemento "respira" per dire dove agire adesso
+function guideTarget(){const st=STEPS[S.step];if(st.report)return null;if(stepDone(st))return $('#nextBtnM');
+  if(otherMissing(st).length)return document.querySelector('[data-goid]');
+  const fg=document.querySelector('[data-fgo]');if(fg)return fg;
+  const fb=document.querySelector('#formBox');if(fb&&st.tasks&&scr(st)==='form')return fb.querySelector('input.err,select.err')||[...fb.querySelectorAll('input[data-k],select[data-k],textarea')].find(x=>!String(x.value||'').trim())||fb;
+  const c=document.querySelector('.task.cur');if(!c)return fb||null;
+  const fill=[...c.querySelectorAll('input')];const chk=c.querySelector('.btn:not(.ghost):not(:disabled)');
+  return fill.length&&chk&&fill.every(x=>String(x.value||'').trim())?chk:c}
+function guideDesc(){const st=STEPS[S.step];if(document.querySelector('[data-fgo]'))return 'controlla i dati e premi “Continua”';
+  if(st.tasks&&scr(st)==='form')return 'completa i dati della fase';const i=(st.tasks||[]).findIndex(t=>!taskOk(t));return i<0?'':`fai il passo ${i+1} di ${st.tasks.length}, evidenziato qui sotto`}
+function markAttn(){document.querySelectorAll('.attn').forEach(x=>x.classList.remove('attn'));const t=guideTarget();if(t)t.classList.add('attn')}
+function guideTo(){const t=guideTarget();document.body.classList.remove('figopen');if(!t)return;
+  try{t.scrollIntoView({block:'center',behavior:RM?'auto':'smooth'})}catch(e){}
+  t.classList.remove('callout');void t.offsetWidth;t.classList.add('callout');setTimeout(()=>t.classList.remove('callout'),2600);
+  tutorSay('tip',`Prima di andare avanti ${guideDesc()}. Per saltare la fase premi di nuovo “Salta questa fase”.`)}
 function tutorHTML(g){const open=S.tipsOpen??(window.innerWidth>860);
   return `<div class="tutor"><div class="av">${AV}</div><div><div class="bub"><div class="who">Archimede</div><div class="msg">${g.msg}</div></div>
   <details class="more" ${open?'open':''}><summary>Dove lo trovo · Perché</summary><div class="tips"><div class="tip dove"><b>Dove lo trovi</b>${g.dove}</div><div class="tip rag"><b>Perché</b>${g.perche}</div></div></details></div></div>`}
@@ -142,7 +158,7 @@ function refreshDyn(){
   const ae=document.activeElement,aeSel=ae&&ae.dataset&&(ae.dataset.slot?`[data-slot="${ae.dataset.slot}"]`:ae.dataset.res?`[data-res="${ae.dataset.res}"]`:ae.dataset.mine?'[data-mine]':null);
   $('#dyn').innerHTML=h;glossify($('#dyn'));if(aeSel){const e=document.querySelector(aeSel);if(e)e.focus({preventScroll:true})}
   const ct=document.querySelector('#dyn .task.cur'),ck=ct?ct.id+':'+(S.tk[ct.id.slice(4)]||{}).stg:'mine';if(ct&&ck!==_lastCur&&!RM){ct.classList.add('enter');const dn=[...document.querySelectorAll('#dyn .task.done')];if(_lastCur&&dn.length)dn[dn.length-1].classList.add('justdone')}_lastCur=ck;
-  const fc=$('#figc');if(fc){const fh=figPanel(st),fk=(S.vw[st.id]||0)+':'+fh.length;fc.innerHTML=fh;if(fk!==_lastFig&&!RM)fc.querySelector('.fig')?.classList.add('enter');_lastFig=fk}
+  const fc=$('#figc');if(fc){const u0=UID;UID=900000;const fh=figPanel(st);UID=Math.max(u0,UID);const fk=(S.vw[st.id]||0)+':'+fh;if(fk!==_lastFig)fc.innerHTML=fh;if(fk!==_lastFig&&!RM)fc.querySelector('.fig')?.classList.add('enter');_lastFig=fk}
   renderNav();updNext();save();
 }
 function doneTask(t){const s=S.tk[t.id]||{};let ans='';
@@ -218,7 +234,7 @@ function renderNav(){let h='',g='';const fo=firstOpen();
   if(rows.length)h+=`<div class="qnb"><h5>Riepilogo del progetto</h5>${rows.slice(0,30).map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('')}</div>`;
   h+=`<div class="qnb"><button data-reset="1"><span class="d">${ic('undo')}</span>Nuovo progetto</button></div>`;
   const ph=$('#phases');if(ph)ph.innerHTML=`<div class="phhead"><b>Le fasi del progetto</b><button class="tbtn" data-phclose="1" aria-label="Chiudi">✕</button></div><div class="nav">${h}</div>`;safe(()=>tutorObserve())}
-function go(i,fromPop){if(RUNNING)return;i=clamp(i|0,0,STEPS.length-1);const fo=firstOpen();
+function go(i,fromPop){S.skipWarn=null;if(RUNNING)return;i=clamp(i|0,0,STEPS.length-1);const fo=firstOpen();
   _dir=i>=S.step?1:-1;document.documentElement.dataset.dir=_dir>0?'fwd':'back';const doIt=()=>{S.step=i;_lastCur='';_lastFig='';render()};
   if(document.startViewTransition&&!RM&&i!==S.step)document.startViewTransition(doIt);else doIt();if(!fromPop)try{history.pushState({s:i},'','#fase-'+(i+1))}catch(e){}
   window.scrollTo({top:0,behavior:RM?'auto':'smooth'});document.body.classList.remove('infoopen','figopen');$('#nav').classList.remove('open');document.body.classList.remove('phopen')}
@@ -261,7 +277,7 @@ async function animList(t){const box=$('#ls-'+t.id),nr=$('#nr-'+t.id),thr=t.thr(
     nr.innerHTML=v>=thr-1e-9?`<b>${fmt(v,0)} ${t.unit}</b> ≥ ${fmt(thr,1)} ✔ è la misura giusta`:`${fmt(v,0)} ${t.unit} è meno di ${fmt(thr,1)}: troppo piccolo`;
     await sleep(T_(420));ch.classList.remove('scan');if(v===pick){ch.classList.add('pk','pop');break}ch.classList.add('seen')}await sleep(T_(1100))}
 async function lockRun(fn){if(RUNNING)return;RUNNING=true;document.body.classList.add('running');try{await fn()}catch(e){console.error(e)}RUNNING=false;document.body.classList.remove('running')}
-function finishTask(t,helped){const s=tkS(t.id);s.done=true;s.sig=sigOf(t);if(helped)s.helped=true;delete s.msg;refreshDyn();
+function finishTask(t,helped){const s=tkS(t.id);s.done=true;s.sig=sigOf(t);if(helped)s.helped=true;delete s.msg;if(t.id==='n4'){S.vw.numero=2;if(innerWidth<=860){document.body.classList.add('figopen');setTimeout(()=>document.body.classList.remove('figopen'),Math.round((1.6+(D.N||4)*.45)*1000)+1800)}}refreshDyn();
   const nx=document.querySelector('.task.cur,.mine textarea');if(nx)try{nx.scrollIntoView({block:'center',behavior:RM?'auto':'smooth'})}catch(e){}}
 
 // ---------- logica dei passi ----------
@@ -396,11 +412,11 @@ document.addEventListener('click',e=>{
   if(b.dataset.reset){if(confirm('Vuoi iniziare un progetto nuovo? I dati e i passi fatti verranno cancellati (nome e classe restano).')){const keep={nome:S.nome,cognome:S.cognome,classe:S.classe,docente:S.docente,seen:{copertina:1}};S=Object.assign(fresh(),keep);saveNow();go(1)}return}
   if(b.dataset.go!=null)return go(+b.dataset.go);
   if(b.dataset.goid){const i=STEPS.findIndex(s=>s.id===b.dataset.goid);if(i>=0)go(i);return}
-  if(b.dataset.nav){const n=+b.dataset.nav;if(n>0&&!stepDone(STEPS[S.step]))toast('Questa fase non è ancora finita: puoi tornarci quando vuoi dal menu Fasi.');return go(S.step+n)}
+  if(b.dataset.nav){const n=+b.dataset.nav;const st=STEPS[S.step];if(n>0&&!st.report&&!stepDone(st)&&S.skipWarn!==S.step){S.skipWarn=S.step;updNext();guideTo();return}return go(S.step+n)}
   if(b.id==='docBtn'||b.id==='docBtn2')return exportDocx();
   if(b.id==='trainBtn')return exportTrain();
   if(b.dataset.phdel){const k=b.dataset.phdel;PHOTOS[k]=null;idbSet('ph_'+k,null).catch(()=>{});const el=$('#ph_'+k);if(el)el.innerHTML=photoInner(k);return}
-  if(b.dataset.view!=null){S.vw[STEPS[S.step].id]=+b.dataset.view;const f=$('#figc');if(f){f.innerHTML=figPanel(STEPS[S.step]);f.querySelector('.fig')?.classList.add('enter')}save();return}
+  if(b.dataset.view!=null){S.vw[STEPS[S.step].id]=+b.dataset.view;_lastFig='';const f=$('#figc');if(f){f.innerHTML=figPanel(STEPS[S.step]);f.querySelector('.fig')?.classList.add('enter')}save();return}
   if(b.dataset.dstep){const nm=b.dataset.dstep,G=DRAW[nm];S.dstep[nm]=clamp((S.dstep[nm]||0)+(+b.dataset.d),0,G.steps.length-1);const f=$('#figc');if(f)f.innerHTML=figPanel(STEPS[S.step]);save();return}
   if(b.dataset.fopt){const id=b.dataset.fopt,t=findTask(id),s=tkS(id),j=+b.dataset.j;if(!t)return;
     if(j===0){s.stg=1;delete s.fwhy;refreshDyn();const f=document.querySelector('input.slot');if(f){f.focus();burst(f,10)}}else{s.fw=[...new Set([...(s.fw||[]),j])];s.fwhy='✘ '+(altOf(t)[j-1]||['',''])[1];refreshDyn();shake($('#cur-'+id))}return}
